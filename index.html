@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Thali Planner</title>
+<meta name="claude:search" content="A mobile meal planner that builds a weekly lunch, dinner and fruit menu for a two-person household from your own list of dishes. You add dishes with a 1–5 rating, who they are for and whether they suit lunch, dinner or both; it works out protein, carbs, fiber, fat and vitamins per portion, and plans the week around rules like one roti meal a day, weekend-only dosa and pav bhaji, a weekly salad meal, one split meal a week and eating out on weekend nights. Shuffle or swap any meal, see daily nutrition totals and an overnight soaking list. Like a tiffin menu card or a weekly meal-prep planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: warm, practical home-kitchen helper; quick to scan while cooking.
+   IDEA: the week's menu chit taped to the fridge, one stacked tiffin row per day.
+   PICTURE: a turmeric band with a 7-day dabba strip (dots for roti, salad, live, split, out), then day cards.
+   COLOUR and TYPE: turmeric #f0a500 dominant, curry-leaf green support, chilli red accent; Gabarito + Figtree.
+   LAYOUT: one phone column, sticky week switcher, bottom tab bar, bottom sheets for edits. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf0,#16120a);--card:light-dark(#ffffff,#221b0f);--ink:light-dark(#1f1a10,#f5efe0);--mute:light-dark(#6d6352,#b3a88f);
+--line:light-dark(#eadfc8,#3a3020);--tur:#f0a500;--turd:light-dark(#c98500,#ffc23d);--leaf:light-dark(#2d6a3b,#86cf95);--leafbg:light-dark(#e3f2e3,#1d3322);
+--chili:light-dark(#c8371f,#ff7d66);--chilibg:light-dark(#fde6e1,#3d1d16);--sky:light-dark(#2f6fb5,#8cc0ff);--skybg:light-dark(#e6f0fb,#14243a);
+--band:light-dark(#f0a500,#3a2a05);--bandink:light-dark(#2a1c00,#ffd66b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--chili);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header.top{background:var(--band);color:var(--bandink);padding:14px 0 18px}
+.hrow{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.hrow h1{font-size:26px;font-weight:800}
+claude-header{--claude-color:var(--bandink);--claude-background:transparent}
+.wk{display:flex;align-items:center;gap:6px;margin-top:12px}
+.wk b{flex:1;text-align:center;font-family:Gabarito;font-size:19px}
+.wk small{display:block;font:500 13px Figtree;opacity:.8}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:rgba(0,0,0,.12);color:inherit;font-size:22px;display:grid;place-items:center}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px}
+.dab{border:0;border-radius:14px 14px 10px 10px;background:light-dark(#fff3d1,#2b2108);color:var(--ink);padding:8px 2px 7px;text-align:center;box-shadow:inset 0 -4px 0 light-dark(#e3c071,#4a3a12)}
+.dab.today{background:var(--ink);color:var(--bg);box-shadow:inset 0 -4px 0 var(--chili)}
+.dab .d{font:700 12px Figtree;display:block}.dab .n{font:800 18px Gabarito;display:block}
+.dots{display:flex;gap:3px;justify-content:center;margin-top:4px;min-height:8px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.k-roti{background:var(--turd)}.k-salad{background:var(--leaf)}.k-live{background:var(--chili)}.k-out{background:var(--mute)}.k-split{background:var(--sky)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:10px;opacity:.9}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+main{padding:16px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.warn{color:var(--chili)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.grow{flex:1}
+.sumgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.meter .l{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.meter .l b{color:var(--ink);font-weight:700;white-space:nowrap}
+.bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--leaf);border-radius:5px}
+.bar i.hi{background:var(--chili)}.bar i.lo{background:var(--turd)}
+.day{scroll-margin-top:12px}
+.day.istoday{border:2px solid var(--ink)}
+.dh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.dh h3{font-size:20px}.dh .date{color:var(--mute);font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--line);white-space:nowrap}
+.chip.roti{background:light-dark(#fff0c7,#3d2e08);color:var(--turd)}.chip.salad{background:var(--leafbg);color:var(--leaf)}
+.chip.live{background:var(--chilibg);color:var(--chili)}.chip.ai{background:var(--leafbg);color:var(--leaf)}.chip.who{background:var(--skybg);color:var(--sky)}
+.slot{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-top:1px dashed var(--line);background:none;padding:10px 0;min-height:52px}
+.slot .t{font-size:12px;font-weight:700;color:var(--mute);line-height:1.25}
+.slot .t em{display:block;font-style:normal;color:var(--sky)}
+.slot.split2{border-top:0;padding-top:0}
+.slot .nm{font-weight:600;line-height:1.3}
+.slot .sub{font-size:13px;color:var(--mute);display:block;font-weight:400}
+.slot .rt{font-size:13px;color:var(--turd);white-space:nowrap;font-weight:700}
+.lock{font-size:12px;color:var(--chili)}
+.mac{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.pl{font-size:13px;font-weight:700;color:var(--sky);margin-top:10px}
+.vits{font-size:12px;color:var(--mute);margin-top:6px}
+.soak{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--skybg);font-size:14px}
+.warn{margin:8px 0 0;padding:0;list-style:none;font-size:13px;color:var(--chili)}
+.warn li::before{content:"! ";font-weight:800}
+.note{font-size:13px;color:var(--mute)}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;min-height:60px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600}
+.tabs a svg{width:24px;height:24px}
+.tabs a.on{color:var(--ink)}.tabs a.on svg{color:var(--chili)}
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.seg button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;min-height:44px;font-size:16px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+label.f,.f{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
+.ck input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--chili);flex:none}
+.ckrow{display:flex;gap:18px;flex-wrap:wrap}
+.stars{display:flex;gap:4px}
+.stars button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:20px;color:var(--line)}
+.stars button.on{color:var(--turd);border-color:var(--turd)}
+.dish{display:grid;grid-template-columns:minmax(0,1fr) 52px;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.dbody{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;text-align:left;background:none;border:0;padding:12px}
+.dbody .nm{font-weight:700}.dbody .m{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.dbody .fl{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}
+.del{border:0;border-left:1px solid var(--line);background:none;color:var(--chili);display:grid;place-items:center}
+.del svg{width:22px;height:22px}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;z-index:11;padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto}
+.sheet.open{transform:none}.sheet-bg.open{display:block}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:6px;min-height:52px}
+.opt.cur{border:2px solid var(--ink)}
+.opt .w{grid-column:1/-1;font-size:12px;color:var(--chili)}
+.opt .m{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 6px 6px 16px;border-radius:12px;font-size:14px;z-index:20;display:none;align-items:center;gap:10px;max-width:92vw;min-height:44px}
+.toast button{flex:none;white-space:nowrap;min-height:36px;border:0;border-radius:9px;padding:0 12px;background:var(--tur);color:#2a1c00;font-weight:700}
+.toast button:empty{display:none}
+.nightrow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px dashed var(--line)}
+.nightrow:first-child{border-top:0}
+.nightrow .when{font-weight:700;font-family:Gabarito;font-size:17px;line-height:1.2}
+.nightrow .when small{display:block;font:500 13px Figtree;color:var(--mute)}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px 12px}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.rules li{margin-bottom:6px}
+.mainonly.hide{display:none}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+@media(max-width:420px){.mac{grid-template-columns:repeat(3,minmax(0,1fr))}.legend{font-size:12px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="hrow"><h1>Weekly Thali</h1><claude-header></claude-header></div>
+  <div class="wk">
+    <button class="ib" id="prevWk" aria-label="Previous week">‹</button>
+    <b id="wkLabel">This week</b>
+    <button class="ib" id="nextWk" aria-label="Next week">›</button>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="legend"><span><i class="dot k-roti"></i>Roti / paratha</span><span><i class="dot k-salad"></i>Salad meal</span><span><i class="dot k-live"></i>Live (weekend)</span><span><i class="dot k-split"></i>Split meal</span><span><i class="dot k-out"></i>Eating out</span></div>
+</div></header>
+
+<main class="wrap" id="main"><p class="note">Loading your planner…</p></main>
+
+<nav class="tabs" id="tabs">
+  <a href="#week" data-v="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Week</a>
+  <a href="#dishes" data-v="dishes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 13h18a9 9 0 0 1-18 0Z"/><path d="M8 9c0-2 2-2 2-4M13 9c0-2 2-2 2-4"/></svg>Dishes</a>
+  <a href="#soak" data-v="soak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"/></svg>Soak</a>
+  <a href="#targets" data-v="targets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>Targets</a>
+</nav>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button id="toastB"></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const TABS={lunch:'Lunch',dinner:'Dinner',salad:'Side salad',fruit:'Fruit'};
+const TYPES={main:'Main meal',salad:'Side salad',fruit:'Fruit'};
+const WHO={both:'Both',anup:'Anup',shruti:'Shruti'};
+const GAP={5:7,4:10,3:14,2:30,1:30};
+const VITS=[['A','Vit A'],['C','Vit C'],['B9','Folate'],['B12','B12'],['Fe','Iron'],['Ca','Calcium']];
+const KEYS=['lunch','lunchS','salad','dinner','dinnerS','fruit'];
+const MAINK=['lunch','lunchS','dinner','dinnerS'];
+const LSKEY='thali-planner-v1';
+
+/* ---------- dates (local calendar, arithmetic in UTC components) ---------- */
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parts=s=>s.split('-').map(Number);
+const dayNum=s=>{const[y,m,d]=parts(s);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const addDays=(s,n)=>{const[y,m,d]=parts(s);const t=new Date(Date.UTC(y,m-1,d+n));return `${t.getUTCFullYear()}-${String(t.getUTCMonth()+1).padStart(2,'0')}-${String(t.getUTCDate()).padStart(2,'0')}`};
+const weekKeyOf=s=>{const[y,m,d]=parts(s);const wd=(new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;return addDays(s,-wd)};
+const nice=s=>{const[,m,d]=parts(s);return `${d} ${MON[m-1]}`};
+const today=()=>ymd(new Date());
+
+/* ---------- nutrition estimator: one standard serving per entry ---------- */
+// v = [kcal, protein g, carbs g, fat g, fiber g]; vit = % daily value; g = grams in one serving when weighed
+const E=[
+ ['rice',[205,4.3,45,.4,.6],{B9:1,Fe:2}],['jeera rice',[240,4.5,46,4.5,1],{Fe:4}],['brown rice',[216,5,45,1.8,3.5],{Fe:5}],
+ ['roti|chapati|phulka',[120,3.5,20,3,2.5],{Fe:5}],['paratha',[230,5,30,10,3.5],{Fe:6}],
+ ['aloo paratha|gobi paratha|paneer paratha|stuffed paratha',[290,7,38,12,4],{C:15,Fe:8}],['methi paratha',[220,6,28,9,4],{A:40,Fe:15,Ca:10}],
+ ['dal|moong dal|toor dal|masoor dal|dal tadka|arhar dal',[180,10,26,4,6],{B9:30,Fe:15}],['chana dal|lauki chana dal',[200,11,28,5,7],{B9:35,Fe:15,C:8}],
+ ['rajma',[230,12,35,5,11],{B9:40,Fe:20}],['chole|chana masala',[260,12,38,7,11],{B9:45,Fe:25}],['chickpea|boiled chana|kabuli chana',[270,14.5,45,4,12.5],{B9:70,Fe:26,Ca:8}],
+ ['kadhi',[170,7,14,9,1.5],{Ca:20,B12:10}],['sambar',[140,7,20,4,5],{A:20,C:15,B9:15,Fe:10}],
+ ['paneer',[290,18,4,22,0],{Ca:40,B12:15},100],['paneer bhurji',[300,17,8,22,2],{Ca:35,A:15,B12:12}],['palak paneer',[260,13,10,19,4],{A:120,C:30,B9:40,Fe:20,Ca:35}],
+ ['tofu',[145,15,3,8,2],{Ca:35,Fe:15},100],['soya|soya chunk',[220,20,18,7,6],{Fe:25,Ca:15}],['egg',[75,6.5,.5,5,0],{A:6,B12:20}],
+ ['chicken',[200,30,2,8,0],{B12:12},100],['fish',[170,22,0,8,0],{B12:50},100],
+ ['curd|dahi|yogurt',[120,7,9,6,0],{Ca:25,B12:15}],['raita',[90,4,7,4,1],{Ca:15,C:5}],
+ ['mixed veg|sabzi|veg curry',[130,3.5,13,7,5],{A:40,C:40,B9:12}],['palak|spinach',[130,6,9,8,5],{A:150,C:30,B9:50,Fe:20,Ca:15}],
+ ['bhindi|okra',[130,3,12,8,5],{C:30,B9:15,Ca:8}],['aloo|potato',[170,3,26,7,3],{C:25}],['aloo gobi',[160,4,18,8,4],{C:60,B9:12}],['gobi|cauliflower',[120,4,11,7,4],{C:70,B9:15}],
+ ['lauki|tori|tinda',[80,2,9,4,3],{C:15}],['mushroom',[110,5,7,7,2],{B9:5}],['mushroom matar',[160,8,14,8,5],{C:15,B9:12,Fe:8}],['matar|peas',[120,6,16,3,5],{C:25,B9:15}],
+ ['dosa',[170,4,28,4,1],{Fe:4}],['masala dosa',[300,6,42,12,3],{C:15,Fe:6}],['idli',[40,2,8,.2,.5],{}],['uttapam',[220,6,34,6,3],{C:15}],
+ ['coconut chutney',[60,1,2,5,1.5],{}],['chutney|mint chutney',[25,.5,4,.5,1],{C:10}],
+ ['cheela|besan cheela',[150,7,18,5,3],{B9:20,Fe:10}],['moong cheela',[140,9,17,4,3],{B9:25,Fe:10}],
+ ['pav bhaji',[530,12,80,17,9],{A:30,C:50,Fe:15}],['bhaji',[250,6,30,12,7],{A:30,C:50,Fe:10}],['pav|bun',[140,4,25,2.5,1],{Fe:6}],
+ ['poha',[250,5,45,6,2],{Fe:15}],['upma',[250,6,38,8,3],{Fe:8}],['khichdi',[280,11,48,5,5],{Fe:12,B9:15}],['pulao|biryani',[300,6,50,8,3],{A:15,C:10}],
+ ['daliya|dalia',[220,8,40,4,7],{Fe:12}],['quinoa',[222,8,39,3.5,5],{Fe:15,B9:20}],['oats',[150,5,27,3,4],{Fe:10}],['pasta',[220,8,43,1.3,2.5],{Fe:10}],['bread|toast',[80,3,14,1,1],{Fe:5}],
+ ['sprouts',[100,8,16,.5,4],{C:20,B9:25,Fe:8}],['kachumber|cucumber|tomato',[40,1.5,8,.3,2],{C:25,A:10}],['onion',[20,.5,5,0,.8],{C:5}],['capsicum|bell pepper',[20,.8,4,0,1.5],{C:120,A:10}],
+ ['greens|lettuce|salad leaves',[20,1.5,3,.2,1.5],{A:60,C:15,B9:20}],['beetroot|carrot',[70,2,15,.3,4],{A:180,C:15,B9:20}],['corn',[140,5,30,2,4],{B9:10}],
+ ['avocado',[120,1.5,6,11,5],{C:10,B9:20}],['olive oil|oil|dressing',[120,0,0,14,0],{}],['nuts|seeds|peanut',[55,2,2,5,1],{Fe:3}],['cheese|feta',[80,5,1,6,0],{Ca:15}],['lemon',[5,0,2,0,0],{C:20}],
+ ['apple',[95,.5,25,.3,4.4],{C:9}],['banana',[105,1.3,27,.4,3],{C:11}],['orange|mosambi',[62,1.2,15,.2,3],{C:90}],['papaya',[62,.7,16,.4,2.5],{A:30,C:100,B9:13}],
+ ['guava',[68,2.6,14,1,5.4],{C:200,B9:12}],['pomegranate',[144,3,33,2,7],{C:20,B9:15}],['watermelon',[46,1,11,.2,.6],{C:15,A:10}],['mango',[99,1.4,25,.6,2.6],{A:20,C:67}],
+ ['grapes',[104,1,27,.2,1.4],{C:5}],['pear',[100,.6,27,.2,5.5],{C:8}],['kiwi',[42,.8,10,.4,2],{C:70}],['berries|strawberr',[70,1,17,.5,4],{C:60}],
+ ['pineapple',[82,.9,22,.2,2.3],{C:88}],['muskmelon|melon',[54,1.3,13,.3,1.4],{A:60,C:60}],['chikoo|sapota',[80,.4,20,1,5],{C:15}]
+].map(([k,v,vit,g])=>({k:k.split('|'),v,vit,g}));
+const FALL={main:[450,14,60,15,7],salad:[60,2,10,1,3],fruit:[80,1,20,.3,3]};
+function estimate(name,ing,cat){
+  const text=(ing&&ing.trim()?ing:name).toLowerCase();
+  const segs=text.split(/\s*(?:,|\+|&|;|\n|\band\b|\bwith\b)\s*/).filter(Boolean);
+  const m={kcal:0,p:0,c:0,f:0,fib:0,vit:{}};let hit=0;const miss=[];
+  for(const s of segs){
+    let best=null,bl=0;
+    for(const e of E)for(const kw of e.k)if(s.includes(kw)&&kw.length>bl){best=e;bl=kw.length}
+    if(!best){miss.push(s);continue}
+    hit++;
+    let mult=1;const q=s.match(/(\d+\/\d+|\d+(?:\.\d+)?|half|½)\s*(g|gm|gms|grams?|ml)?\b/);
+    if(q){let n=q[1]==='half'||q[1]==='½'?.5:q[1].includes('/')?q[1].split('/').reduce((a,b)=>a/b):parseFloat(q[1]);
+      if(q[2])n=n/(best.g||150);mult=n>0?n:1}
+    const[k,p,c,f,fib]=best.v;m.kcal+=k*mult;m.p+=p*mult;m.c+=c*mult;m.f+=f*mult;m.fib+=fib*mult;
+    for(const[x,val]of Object.entries(best.vit))m.vit[x]=(m.vit[x]||0)+val*mult;
+  }
+  if(!hit){const[k,p,c,f,fib]=FALL[cat]||FALL.main;Object.assign(m,{kcal:k,p,c,f,fib})}
+  return{...round(m),src:'est',note:hit?(miss.length?'Not recognised: '+miss.join(', '):''):'Rough estimate — tap “Calculate with Claude” for a proper one'};
+}
+function round(m){const r={kcal:Math.round(m.kcal),p:+(+m.p).toFixed(1),c:+(+m.c).toFixed(1),f:+(+m.f).toFixed(1),fib:+(+m.fib).toFixed(1),vit:{}};
+  for(const[x]of VITS)if(m.vit&&m.vit[x])r.vit[x]=Math.round(m.vit[x]);return r}
+
+/* ---------- starter dishes (w: l=lunch, d=dinner) ---------- */
+const SEED=[
+ ['main','Rajma chawal','1 bowl rajma, 1 cup rice',5,{w:'l',soak:'Rajma',soakH:8}],
+ ['main','Dal tadka & jeera rice','1 bowl dal tadka, 1 cup jeera rice',4,{w:'ld'}],
+ ['main','Chole rice','1 bowl chole, 1 cup rice',4,{w:'l',soak:'Kabuli chana',soakH:8}],
+ ['main','Palak paneer & roti','1 bowl palak paneer, 2 roti',5,{w:'l',roti:1}],
+ ['main','Bhindi, dal & roti','1 bowl bhindi, 1 bowl dal, 2 roti',4,{w:'l',roti:1}],
+ ['main','Kadhi chawal','1 bowl kadhi, 1 cup rice',3,{w:'l'}],
+ ['main','Veg pulao & raita','1 plate veg pulao, 1 bowl raita',3,{w:'l'}],
+ ['main','Aloo gobi & roti','1 bowl aloo gobi, 2 roti, 1 cup curd',4,{w:'l',roti:1}],
+ ['main','Sambar rice','1 bowl sambar, 1 cup rice',4,{w:'l',who:'anup'}],
+ ['main','Masala dosa & sambar','2 masala dosa, 1 bowl sambar, coconut chutney',5,{w:'l',live:1,soak:'Rice + urad dal (batter)',soakH:6}],
+ ['main','Moong dal cheela','3 moong cheela, 1 cup curd, mint chutney',4,{w:'l',live:1,soak:'Moong dal',soakH:4}],
+ ['main','Pav bhaji','1 bowl bhaji, 2 pav, kachumber',5,{w:'l',live:1}],
+ ['main','Idli sambar','4 idli, 1 bowl sambar, coconut chutney',4,{w:'l',live:1,soak:'Rice + urad dal (batter)',soakH:6}],
+ ['main','Chickpea quinoa salad bowl','1 cup chickpeas, 1 cup quinoa, cucumber tomato, greens, olive oil, lemon',4,{w:'l',saladMeal:1,soak:'Kabuli chana',soakH:8}],
+ ['salad','Kachumber','1 bowl kachumber',4,{}],
+ ['salad','Moong sprouts salad','1 cup sprouts, cucumber tomato, lemon',4,{soak:'Whole moong (to sprout)',soakH:8}],
+ ['salad','Beetroot carrot salad','1 bowl beetroot carrot, lemon',3,{}],
+ ['salad','Corn capsicum salad','1/2 cup corn, capsicum, onion, lemon',4,{}],
+ ['main','Paneer bhurji & roti','1 bowl paneer bhurji, 2 roti',5,{w:'d',roti:1}],
+ ['main','Mixed veg & roti','1 bowl mixed veg, 2 roti, 1 cup curd',3,{w:'d',roti:1}],
+ ['main','Lauki chana dal & roti','1 bowl lauki chana dal, 2 roti',3,{w:'d',roti:1}],
+ ['main','Methi paratha & curd','2 methi paratha, 1 cup curd',4,{w:'d',roti:1}],
+ ['main','Aloo paratha & curd','2 aloo paratha, 1 cup curd',5,{w:'d',roti:1}],
+ ['main','Mushroom matar & roti','1 bowl mushroom matar, 2 roti',4,{w:'d',roti:1}],
+ ['main','Soya chunk curry & rice','1 bowl soya chunk curry, 1 cup rice',4,{w:'d'}],
+ ['main','Tofu stir-fry & brown rice','150g tofu, capsicum, 1 cup brown rice',3,{w:'d'}],
+ ['main','Moong dal khichdi & curd','1 bowl khichdi, 1 cup curd',3,{w:'ld'}],
+ ['main','Vegetable daliya','1 bowl veg daliya, 1 cup curd',3,{w:'d'}],
+ ['main','Paneer tikka salad','100g paneer tikka, greens, cucumber tomato, 1/2 cup corn, lemon',4,{w:'d',saladMeal:1}],
+ ['fruit','Guava','1 guava',5,{}],['fruit','Orange','1 orange',4,{}],['fruit','Pomegranate','1 cup pomegranate',5,{}],
+ ['fruit','Papaya','1 cup papaya',4,{}],['fruit','Apple','1 apple',4,{}],['fruit','Banana','1 banana',3,{}],['fruit','Kiwi','2 kiwi',4,{}],['fruit','Watermelon','1 cup watermelon',3,{}]
+];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const calcKey=d=>[d.name,d.ing].join('|').toLowerCase();
+function seedState(){
+  const meals=SEED.map(([cat,name,ing,rating,o],i)=>{const d={id:'s'+i,cat,name,ing,rating,when:cat==='main'?[...(o.w.includes('l')?['lunch']:[]),...(o.w.includes('d')?['dinner']:[])]:[],
+    who:o.who||'both',roti:!!o.roti,live:!!o.live,saladMeal:!!o.saladMeal,soak:o.soak||'',soakH:o.soakH||0};
+    d.m=estimate(name,ing,cat);d.calcKey=calcKey(d);return d});
+  return{v:2,meals,plans:{},targets:{kcal:1300,p:50,c:170,f:45,fib:25}};
+}
+// older saves kept lunch/dinner as separate types with an "also" flag
+function migrate(s){
+  if(!s||!Array.isArray(s.meals))return null;
+  s.plans=s.plans||{};s.targets=s.targets||{kcal:1300,p:50,c:170,f:45,fib:25};
+  if((s.v||1)<2){for(const m of s.meals){const oldKey=[m.cat,m.name,m.ing].join('|').toLowerCase();
+      if(m.cat==='lunch'||m.cat==='dinner'){m.when=[m.cat];if(m.also)m.when.push(m.cat==='lunch'?'dinner':'lunch');m.cat='main'}else m.when=[];
+      delete m.also;if(!m.who)m.who=(m.id==='s8'&&m.name==='Sambar rice')?'anup':'both';
+      if(m.calcKey===oldKey)m.calcKey=calcKey(m)}
+    s.v=2}
+  for(const m of s.meals){if(!m.who)m.who='both';if(!Array.isArray(m.when))m.when=[]}
+  return s;
+}
+
+/* ---------- state + storage ---------- */
+let state=null,ready=false,ref=null,writing=Promise.resolve(),saveTimer=null,sample=null;
+try{const raw=localStorage.getItem(LSKEY);if(raw)state=migrate(JSON.parse(raw))}catch(e){}
+if(!state)state=seedState();
+const ui={wk:weekKeyOf(today()),view:'week',filter:'lunch',q:'',refining:new Set()};
+const byId=id=>state.meals.find(m=>m.id===id);
+function save(){
+  try{localStorage.setItem(LSKEY,JSON.stringify(state))}catch(e){}
+  if(!ref||!ready)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{const snap=JSON.parse(JSON.stringify(state));writing=writing.then(()=>ref.set(snap)).catch(()=>toast('Could not sync — saved on this device'))},700);
+}
+let toastAct=null;
+function toast(t,label,fn){const el=$('#toast');$('#toastT').textContent=t;$('#toastB').textContent=label||'';toastAct=fn||null;el.style.display='flex';clearTimeout(toast.t);toast.t=setTimeout(()=>{el.style.display='none';toastAct=null},label?6000:2600)}
+$('#toastB').addEventListener('click',()=>{const f=toastAct;toastAct=null;$('#toast').style.display='none';if(f)f()});
+
+/* ---------- planner ---------- */
+const base=k=>k.replace(/S$/,'');
+const canSlot=(m,s)=>s==='salad'||s==='fruit'?m.cat===s:m.cat==='main'&&m.when.includes(s);
+// who: undefined = shared meal (dishes for both), 'a' = Anup's plate, 's' = Shruti's plate
+const pool=(s,who)=>state.meals.filter(m=>canSlot(m,s)&&(s==='salad'||s==='fruit'||(who===undefined?m.who==='both':who==='a'?m.who!=='shruti':m.who!=='anup')));
+const hasPersonal=()=>state.meals.some(m=>m.cat==='main'&&m.who!=='both');
+const isSplit=(d,s)=>!!d[s+'S'];
+const plate=(d,p)=>({lunch:p==='s'&&d.lunchS?d.lunchS:d.lunch,dinner:p==='s'&&d.dinnerS?d.dinnerS:d.dinner,salad:d.salad,fruit:d.fruit});
+function history(excludeWk){const h={};for(const[wk,pl]of Object.entries(state.plans)){if(wk===excludeWk)continue;
+  pl.days.forEach((d,i)=>{const dn=dayNum(addDays(wk,i));for(const s of MAINK)if(d[s]&&d[s]!=='OUT')(h[d[s]]=h[d[s]]||[]).push(dn)})}return h}
+const gapOk=(m,dn,placed,gap)=>!(placed[m.id]||[]).some(x=>Math.abs(x-dn)<(gap??GAP[m.rating]??14));
+function pick(list,wf){if(!list.length)return null;const w=list.map(wf);const t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t;for(let i=0;i<list.length;i++){r-=w[i];if(r<=0)return list[i]}return list[list.length-1]}
+const rw=m=>m.rating>=3?m.rating*m.rating:m.rating*.4;
+const blank=()=>({lunch:null,lunchS:null,salad:null,dinner:null,dinnerS:null,fruit:null,locks:{}});
+
+function buildOnce(wk,keep){
+  const days=Array.from({length:7},(_,i)=>{const d=blank();const k=keep[i]||{};for(const s in k){d[s]=k[s];d.locks[s]=true}return d});
+  const placed=history(wk);let pen=0;
+  const add=(id,dn)=>{if(id&&id!=='OUT')(placed[id]=placed[id]||[]).push(dn)};
+  days.forEach((d,i)=>{const dn=dayNum(addDays(wk,i));for(const s of MAINK)if(d.locks[s])add(d[s],dn)});
+  // one salad meal a week
+  let sd=null;
+  days.forEach((d,i)=>{for(const s of['lunch','dinner']){const m=byId(d[s]);if(d.locks[s]&&m&&m.saladMeal&&!sd)sd=[i,s]}});
+  if(!sd){const opts=[];days.forEach((d,i)=>{for(const s of['lunch','dinner']){if(d.locks[s]||d.locks[s+'S'])continue;if(s==='dinner'&&i>=5)continue;if(pool(s).some(m=>m.saladMeal&&(i>=5||!m.live)))opts.push([i,s])}});
+    sd=opts.length?opts[Math.floor(Math.random()*opts.length)]:null;if(!sd)pen+=40}
+  // one split meal a week (Anup and Shruti eat different dishes)
+  let sp=null;
+  days.forEach((d,i)=>{for(const s of['lunch','dinner'])if(d.locks[s+'S']&&d[s+'S']&&!sp)sp=[i,s]});
+  if(!sp&&hasPersonal()){const opts=[];days.forEach((d,i)=>{for(const s of['lunch','dinner']){if(d.locks[s]||d.locks[s+'S'])continue;if(s==='dinner'&&i>=5)continue;if(sd&&sd[0]===i&&sd[1]===s)continue;opts.push([i,s])}});
+    sp=opts.length?opts[Math.floor(Math.random()*opts.length)]:null}
+  days.forEach((d,i)=>{
+    const dn=dayNum(addDays(wk,i)),we=i>=5;
+    if(we&&!d.locks.dinner)d.dinner='OUT';
+    let rotiSlot=null;
+    if(!we||d.dinner!=='OUT'){
+      const lr=d.locks.lunch&&byId(d.lunch)?.roti,dr=d.locks.dinner&&byId(d.dinner)?.roti;
+      if(lr)rotiSlot='lunch';else if(dr)rotiSlot='dinner';
+      else{const sal=sd&&sd[0]===i?sd[1]:null;const free=['lunch','dinner'].filter(s=>s!==sal&&!(d.locks[s]&&!byId(d[s])?.roti));rotiSlot=free.length?free[Math.floor(Math.random()*free.length)]:null}
+    }
+    for(const s of['lunch','dinner']){
+      if(d[s]==='OUT'){if(!d.locks[s+'S'])d[s+'S']=null;continue}
+      const isSal=!!(sd&&sd[0]===i&&sd[1]===s),spl=!!(sp&&sp[0]===i&&sp[1]===s);
+      const other=d[s==='lunch'?'dinner':'lunch'];
+      const ok=m=>m.id!==other&&!!m.saladMeal===isSal&&(we||!m.live)&&(rotiSlot===null||!!m.roti===(rotiSlot===s));
+      const choose=(lists,excl)=>{
+        for(let li=0;li<lists.length;li++){const b=lists[li].filter(m=>ok(m)&&m.id!==excl);if(!b.length)continue;
+          let c=b.filter(m=>gapOk(m,dn,placed));if(c.length){pen+=li*15;return pick(c,x=>rw(x)*(we&&x.live?4:1))}
+          c=b.filter(m=>gapOk(m,dn,placed,4));if(c.length){pen+=25+li*15;return pick(c,rw)}}
+        pen+=90;const all=lists[lists.length-1].filter(m=>m.id!==other&&m.id!==excl&&(we||!m.live));return pick(all,rw);
+      };
+      if(!d.locks[s]){let m;
+        if(spl){const A=pool(s,'a');m=choose([A.filter(x=>x.who==='anup'),A,pool(s,'s')])}
+        else m=choose([pool(s),state.meals.filter(x=>canSlot(x,s))]);
+        d[s]=m?m.id:null;add(d[s],dn)}
+      if(spl&&!d.locks[s+'S']){const B=pool(s,'s');const m=choose([B.filter(x=>x.who==='shruti'),B],d[s]);d[s+'S']=m?m.id:null;add(d[s+'S'],dn)}
+      else if(!spl&&!d.locks[s+'S'])d[s+'S']=null;
+    }
+    if(!d.locks.salad){const salDay=[d.lunch,d.dinner].some(id=>byId(id)?.saladMeal);
+      if(salDay)d.salad=null;else{const prev=i?days[i-1].salad:null;const m=pick(pool('salad').filter(x=>x.id!==prev),rw)||pick(pool('salad'),rw);d.salad=m?m.id:null}}
+    if(!d.locks.fruit){const recent=[i>0&&days[i-1].fruit,i>1&&days[i-2].fruit];const m=pick(pool('fruit').filter(x=>!recent.includes(x.id)),rw)||pick(pool('fruit'),rw);d.fruit=m?m.id:null}
+  });
+  return{days,pen};
+}
+function dayTotals(d,p){const t={kcal:0,p:0,c:0,f:0,fib:0,vit:{}};const pl=plate(d,p||'a');
+  for(const s of['lunch','salad','dinner','fruit']){const m=byId(pl[s]);if(!m||!m.m)continue;t.kcal+=m.m.kcal;t.p+=m.m.p;t.c+=m.m.c;t.f+=m.m.f;t.fib+=m.m.fib;for(const[x,v]of Object.entries(m.m.vit||{}))t.vit[x]=(t.vit[x]||0)+v}
+  return t}
+const dayTarget=d=>{const T=state.targets,k=d.dinner==='OUT'?.55:1;return{kcal:T.kcal*k,p:T.p*k,c:T.c*k,f:T.f*k,fib:T.fib*k}};
+function scoreWeek(days){let s=0;for(const d of days){const T=dayTarget(d);for(const p of['a','s']){const t=dayTotals(d,p);
+  s+=15*Math.max(0,T.p-t.p)/T.p+10*Math.max(0,T.fib-t.fib)/T.fib+5*Math.abs(t.kcal-T.kcal)/T.kcal+3*Math.max(0,t.c-T.c)/T.c+3*Math.max(0,t.f-T.f)/T.f}
+  for(const x of MAINK){const m=byId(d[x]);if(m)s-=m.rating*.6}}return s}
+function generate(wk,keep){let best=null;for(let t=0;t<350;t++){const r=buildOnce(wk,keep);const sc=scoreWeek(r.days)+r.pen;if(!best||sc<best.sc)best={...r,sc}}
+  state.plans[wk]={days:best.days,at:Date.now()};save()}
+function keepFrom(wk,extra){const pl=state.plans[wk];return Array.from({length:7},(_,i)=>{const k={};const d=pl&&pl.days[i];if(d)for(const s of KEYS){if(d.locks[s]||(extra&&extra(i,s)))k[s]=d[s]??null}return k})}
+
+/* ---------- rule check ---------- */
+function checkWeek(wk){
+  const pl=state.plans[wk];if(!pl)return[];const all=history(wk);
+  pl.days.forEach((d,i)=>{const dn=dayNum(addDays(wk,i));for(const s of MAINK)if(d[s]&&d[s]!=='OUT')(all[d[s]]=all[d[s]]||[]).push(dn)});
+  const salCount=pl.days.reduce((a,d)=>a+[d.lunch,d.dinner].filter(id=>byId(id)?.saladMeal).length,0);
+  const splitCount=pl.days.reduce((a,d)=>a+(d.lunchS?1:0)+(d.dinnerS?1:0),0);
+  return pl.days.map((d,i)=>{const w=[],dn=dayNum(addDays(wk,i)),we=i>=5;
+    const per={};
+    for(const p of['a','s']){const pt=plate(d,p);const L=byId(pt.lunch),D=pt.dinner==='OUT'?null:byId(pt.dinner);const roti=[L,D].filter(m=>m&&m.roti).length;
+      per[p]=[];if(!we&&roti===0)per[p].push('No roti/paratha meal today');if(roti>1)per[p].push('Two roti/paratha meals — keep it to one')}
+    for(const x of per.a)if(per.s.includes(x))w.push(x);else w.push('Anup: '+x);
+    for(const x of per.s)if(!per.a.includes(x))w.push('Shruti: '+x);
+    const ids=[...new Set(MAINK.map(k=>d[k]).filter(x=>x&&x!=='OUT'))];
+    for(const id of ids){const m=byId(id);if(!m)continue;
+      if(m.live&&!we)w.push(`${m.name} is a live dish — meant for weekends`);
+      const g=GAP[m.rating]||14;const near=(all[m.id]||[]).filter(x=>x!==dn&&Math.abs(x-dn)<g);
+      if(near.length)w.push(`${m.name} (${m.rating}★) repeats within ${g} days`);
+      if(m.rating<=2)w.push(`${m.name} is rated ${m.rating}★ — only if really needed`)}
+    for(const s of['lunch','dinner']){const m=byId(d[s]);if(m&&!isSplit(d,s)&&m.who!=='both')w.push(`${m.name} is ${WHO[m.who]}'s pick — split this ${s} so ${m.who==='anup'?'Shruti':'Anup'} gets something else`)}
+    if(we&&d.dinner!=='OUT')w.push('Weekend dinner is usually eating out');
+    if([d.lunch,d.dinner].some(id=>byId(id)?.saladMeal)&&d.salad)w.push('Salad meal today — skip the side salad');
+    if(!d.lunch)w.push('No lunch picked');
+    if(!we&&!d.dinner)w.push('No dinner picked');
+    if(i===6&&salCount!==1)w.push(salCount?`${salCount} salad meals this week — plan says 1`:'No salad meal this week — add one');
+    if(i===6&&hasPersonal()&&splitCount!==1)w.push(splitCount?`${splitCount} split meals this week — plan says 1`:'No split meal for Anup and Shruti this week — shuffle or split one');
+    return w})}
+
+/* ---------- soaking ---------- */
+function soakList(wk){const out=[];const pl=state.plans[wk];if(!pl)return out;
+  pl.days.forEach((d,i)=>{const items=[];for(const s of['lunch','lunchS','salad','dinner','dinnerS']){const m=d[s]==='OUT'?null:byId(d[s]);if(m&&m.soak&&!items.some(x=>x.m.id===m.id))items.push({m,slot:base(s)+(s.endsWith('S')?' (Shruti)':isSplit(d,s)?' (Anup)':'')})}
+    if(items.length)out.push({night:addDays(wk,i-1),forDay:addDays(wk,i),i,items})});return out}
+
+/* ---------- rendering ---------- */
+const stars=n=>'★'.repeat(n);
+const fmt=x=>Math.round(x);
+const trash='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+function meter(lbl,val,tgt,unit,kind){const pct=tgt?val/tgt*100:0;const cls=kind==='min'?(pct<75?'lo':''):(pct>115?'hi':pct<70?'lo':'');
+  return `<div class="meter"><div class="l"><span>${lbl}</span><b>${fmt(val)} / ${fmt(tgt)}${unit}</b></div><div class="bar"><i class="${cls}" style="width:${Math.min(100,pct).toFixed(0)}%"></i></div></div>`}
+const meters=(t,T,k)=>`<div class="mac">${meter('Protein',t.p,T.p,'g','min')}${meter('Fiber',t.fib,T.fib,'g','min')}${meter('Carbs',t.c,T.c,'g')}${meter('Fat',t.f,T.f,'g')}${meter(k||'kcal',t.kcal,T.kcal,'')}</div>`;
+function vitLine(v){const xs=VITS.filter(([k])=>v[k]).map(([k,l])=>`${l} ${v[k]}%`);return xs.length?xs.join(' · '):'—'}
+const whenText=m=>m.cat!=='main'?TYPES[m.cat]:m.when.length===2?'Lunch or dinner':m.when[0]==='lunch'?'Lunch':m.when[0]==='dinner'?'Dinner':'Not set';
+function renderHeader(){
+  const wk=ui.wk,tw=weekKeyOf(today()),diff=Math.round((dayNum(wk)-dayNum(tw))/7);
+  const name=diff===0?'This week':diff===1?'Next week':diff===-1?'Last week':diff>0?`In ${diff} weeks`:`${-diff} weeks ago`;
+  $('#wkLabel').innerHTML=`${name}<small>${nice(wk)} – ${nice(addDays(wk,6))}</small>`;
+  const pl=state.plans[wk];const td=today();
+  $('#strip').innerHTML=DAYS.map((dn,i)=>{const date=addDays(wk,i);const d=pl&&pl.days[i];let dots='';
+    if(d){const ms=MAINK.map(k=>d[k]==='OUT'?null:byId(d[k]));if(ms.some(m=>m&&m.roti))dots+='<i class="dot k-roti"></i>';if(ms.some(m=>m&&m.saladMeal))dots+='<i class="dot k-salad"></i>';
+      if(ms.some(m=>m&&m.live))dots+='<i class="dot k-live"></i>';if(d.lunchS||d.dinnerS)dots+='<i class="dot k-split"></i>';if(d.dinner==='OUT')dots+='<i class="dot k-out"></i>'}
+    return `<button class="dab${date===td?' today':''}" data-jump="${i}" aria-label="${dn} ${nice(date)}"><span class="d">${dn}</span><span class="n">${parts(date)[2]}</span><span class="dots">${dots}</span></button>`}).join('');
+}
+function dishLine(i,k,d,label,cls){
+  const id=d[k];const lk=d.locks[k]?'<span class="lock">locked</span>':'';
+  if(k==='salad'&&!id){const sal=[d.lunch,d.dinner].some(x=>byId(x)?.saladMeal);return `<button class="slot" data-slot="${i}:${k}"><span class="t">${label}</span><span class="nm"><span class="sub">${sal?'Skipped — salad meal today':'None'}</span></span>${lk}</button>`}
+  if(id==='OUT')return `<button class="slot" data-slot="${i}:${k}"><span class="t">${label}</span><span class="nm">Eating out <span class="sub">Weekend night off</span></span>${lk}</button>`;
+  const m=byId(id);if(!m)return `<button class="slot${cls||''}" data-slot="${i}:${k}"><span class="t">${label}</span><span class="nm"><span class="sub">Tap to pick</span></span><span></span></button>`;
+  const fl=(m.roti?'<span class="chip roti">roti</span> ':'')+(m.saladMeal?'<span class="chip salad">salad meal</span> ':'')+(m.live?'<span class="chip live">live</span> ':'');
+  return `<button class="slot${cls||''}" data-slot="${i}:${k}"><span class="t">${label}</span><span class="nm">${esc(m.name)} ${fl}<span class="sub">${m.m.kcal} kcal · P ${fmt(m.m.p)}g · Fib ${fmt(m.m.fib)}g${d.locks[k]?' · '+lk:''}</span></span><span class="rt">${stars(m.rating)}</span></button>`;
+}
+function slotHtml(i,s,d){const lab={lunch:'Lunch',salad:'Salad',dinner:'Dinner',fruit:'Fruit'}[s];
+  if((s==='lunch'||s==='dinner')&&isSplit(d,s))return dishLine(i,s,d,`${lab}<em>Anup</em>`)+dishLine(i,s+'S',d,`<em>Shruti</em>`,' split2');
+  return dishLine(i,s,d,lab)}
+function renderWeek(){
+  const wk=ui.wk;if(!state.plans[wk])generate(wk,keepFrom(wk));
+  const pl=state.plans[wk],warns=checkWeek(wk),td=today(),soaks=soakList(wk);
+  const acc={kcal:0,p:0,c:0,f:0,fib:0},tg={kcal:0,p:0,c:0,f:0,fib:0};
+  pl.days.forEach(d=>{const T=dayTarget(d);for(const p of['a','s']){const t=dayTotals(d,p);for(const k in acc){acc[k]+=t[k]/14;tg[k]+=T[k]/14}}});
+  const nw=warns.flat().length;
+  const tonight=soaks.find(s=>s.night===td)||(addDays(wk,7)===addDays(td,1)&&state.plans[addDays(wk,7)]?soakList(addDays(wk,7)).find(s=>s.night===td):null);
+  let h=`<div class="card"><div class="row"><h2 class="grow" style="font-size:22px">Week at a glance</h2><button class="btn pri" id="shuffle">Shuffle week</button></div>
+   <p class="note" style="margin:6px 0 0">Daily average per person for lunch + salad + dinner + fruit vs your target${nw?` · <b style="color:var(--chili)">${nw} rule note${nw>1?'s':''}</b>`:' · all rules met'}. Locked meals stay put when you shuffle.</p>
+   <div class="sumgrid">${meter('Protein',acc.p,tg.p,'g','min')}${meter('Fiber',acc.fib,tg.fib,'g','min')}${meter('Carbs',acc.c,tg.c,'g')}${meter('Fat',acc.f,tg.f,'g')}${meter('Calories',acc.kcal,tg.kcal,'')}</div>
+   <div class="row"><button class="btn sm" id="unlock">Unlock all</button><span class="note">Weekend targets are scaled to lunch only, since dinner is out.</span></div></div>`;
+  if(tonight)h+=`<div class="card" style="background:var(--skybg)"><b>Soak tonight</b> for ${DAYS[tonight.i]}: ${tonight.items.map(x=>esc(x.m.soak)+(x.m.soakH?` (${x.m.soakH} h)`:'')).join(', ')}</div>`;
+  h+=pl.days.map((d,i)=>{const date=addDays(wk,i),T=dayTarget(d);const nx=soaks.find(s=>s.i===i+1);const sp=d.lunchS||d.dinnerS;
+    const ta=dayTotals(d,'a'),ts=dayTotals(d,'s');
+    return `<section class="card day${date===td?' istoday':''}" id="day-${i}"><div class="dh"><h3>${DAYS[i]}</h3><span class="date">${nice(date)}${date===td?' · today':''}</span><span class="grow"></span><button class="btn sm" data-reday="${i}" aria-label="Shuffle ${DAYS[i]}">↻ Day</button></div>
+     ${slotHtml(i,'lunch',d)}${slotHtml(i,'salad',d)}${slotHtml(i,'dinner',d)}${slotHtml(i,'fruit',d)}
+     ${sp?`<div class="pl">Anup</div>${meters(ta,T)}<div class="pl">Shruti</div>${meters(ts,T)}`:meters(ta,T)}
+     <div class="vits">${vitLine(ta.vit)}</div>
+     ${nx?`<div class="soak"><b>Soak tonight</b> for ${DAYS[i+1]}: ${nx.items.map(x=>esc(x.m.soak)+(x.m.soakH?` (${x.m.soakH} h)`:'')).join(', ')}</div>`:''}
+     ${warns[i].length?`<ul class="warn">${warns[i].map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</section>`}).join('');
+  $('#main').innerHTML=h;
+}
+function renderDishes(){
+  const q=ui.q.toLowerCase();const inTab=(m,t)=>canSlot(m,t);
+  const list=state.meals.filter(m=>inTab(m,ui.filter)&&(!q||m.name.toLowerCase().includes(q))).sort((a,b)=>b.rating-a.rating||a.name.localeCompare(b.name));
+  const todo=state.meals.filter(m=>m.m.src==='est').length;
+  const orphan=state.meals.filter(m=>m.cat==='main'&&!m.when.length);
+  $('#main').innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow" style="font-size:24px">Your dishes</h2><button class="btn pri" id="addDish">+ Add dish</button></div>
+   <div class="seg" style="margin-bottom:10px">${Object.entries(TABS).map(([k,l])=>`<button data-filter="${k}" class="${ui.filter===k?'on':''}">${l} · ${state.meals.filter(m=>inTab(m,k)).length}</button>`).join('')}</div>
+   <input type="search" id="q" placeholder="Search dishes" value="${esc(ui.q)}" aria-label="Search dishes" style="margin-bottom:10px">
+   ${sample&&todo?`<div class="card row"><span class="grow note">${todo} dish${todo>1?'es use':' uses'} a quick estimate. Claude can work out each one properly.</span><button class="btn sm" id="refineAll">Calculate all with Claude</button></div>`:''}
+   ${orphan.length?`<p class="note" style="color:var(--chili)">${orphan.length} main dish${orphan.length>1?'es have':' has'} no lunch or dinner set, so ${orphan.length>1?'they are':'it is'} never planned.</p>`:''}
+   ${list.map(m=>`<div class="dish"><button class="dbody" data-edit="${m.id}"><span class="nm">${esc(m.name)}</span><span class="rt" style="color:var(--turd);font-weight:700">${stars(m.rating)}</span>
+     <span class="m">${esc(m.ing||'')}</span>
+     <span class="m">${ui.refining.has(m.id)?'Calculating…':`${m.m.kcal} kcal · Protein ${m.m.p}g · Carbs ${m.m.c}g · Fat ${m.m.f}g · Fiber ${m.m.fib}g`}</span>
+     <span class="m">${vitLine(m.m.vit||{})}</span>
+     <span class="fl">${m.cat==='main'?`<span class="chip">${whenText(m)}</span>`:''}${m.cat==='main'&&m.who!=='both'?`<span class="chip who">for ${WHO[m.who]}</span>`:''}${m.roti?'<span class="chip roti">roti/paratha</span>':''}${m.live?'<span class="chip live">live · weekend</span>':''}${m.saladMeal?'<span class="chip salad">salad meal</span>':''}${m.soak?`<span class="chip">soak: ${esc(m.soak)}</span>`:''}<span class="chip ${m.m.src==='ai'?'ai':''}">${m.m.src==='ai'?'by Claude':m.m.src==='manual'?'edited':'estimate'}</span></span></button>
+     <button class="del" data-del="${m.id}" aria-label="Delete ${esc(m.name)}">${trash}</button></div>`).join('')||'<p class="note">No dishes here yet. Add your first one.</p>'}
+   <p class="note">Macros are for one portion, as described under each dish.${state.meals.some(m=>/^s\d+$/.test(m.id))?' Starter dishes are examples — edit, rate or delete them.':''}</p>`;
+}
+function renderSoak(){
+  const wk=ui.wk;if(!state.plans[wk])generate(wk,keepFrom(wk));
+  const l=soakList(wk);
+  $('#main').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Soak overnight</h2><p class="note" style="margin-top:0">For ${nice(wk)} – ${nice(addDays(wk,6))}. Soak the night before the meal.</p>
+   <div class="card">${l.length?l.map(s=>`<div class="nightrow"><div class="when">${DAYS[(s.i+6)%7]} night<small>${nice(s.night)}${s.night===today()?' · tonight':''}</small></div>
+     <div>${s.items.map(x=>`<div><b>${esc(x.m.soak)}</b>${x.m.soakH?` · ${x.m.soakH} h`:''}<div class="note">for ${DAYS[s.i]} ${x.slot}: ${esc(x.m.name)}</div></div>`).join('')}</div></div>`).join(''):'<p class="note">Nothing to soak this week.</p>'}</div>
+   <button class="btn" id="copySoak">Copy soak list</button>`;
+}
+function renderTargets(){
+  const T=state.targets;
+  $('#main').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Daily targets</h2><p class="note" style="margin-top:0">Per person, for lunch + dinner + side salad + fruit (breakfast and snacks not included). The planner picks meals to get each day close to these.</p>
+   <div class="card tgrid">${[['kcal','Calories','kcal'],['p','Protein','g'],['fib','Fiber','g'],['c','Carbs (max)','g'],['f','Fat (max)','g']].map(([k,l,u])=>`<div><label class="f" for="t-${k}">${l} (${u})</label><input type="number" inputmode="decimal" id="t-${k}" data-t="${k}" value="${T[k]}"></div>`).join('')}</div>
+   <details class="card"><summary>Planning rules in use</summary><ul class="rules">
+    <li>Lunch is a main dish plus a side salad; dinner is one dish; one fruit a day. Each main dish can be set for lunch, dinner or both.</li>
+    <li>Exactly one roti/paratha meal on weekdays, never two in a day — checked for Anup and Shruti separately.</li>
+    <li>Live dishes (dosa, cheela, pav bhaji…) only on Saturday and Sunday lunch.</li>
+    <li>Saturday and Sunday dinner: eating out.</li>
+    <li>One salad meal a week (lunch or dinner). That day, no side salad.</li>
+    <li>One split meal a week: Anup gets one of his dishes and Shruti gets one of hers (or a dish for both). Dishes marked for only one person are planned only on that split meal.</li>
+    <li>Repeat gaps: 5★ every 7 days, 4★ every 10, 3★ every 14, 2★ and 1★ once in 30 days and only when nothing else fits. Gaps count across weeks. Fruits and side salads just avoid back-to-back days.</li>
+    <li>Among meals that fit the rules, the planner tries 350 weeks and keeps the one closest to your targets, leaning to higher-rated dishes.</li></ul></details>
+   <details class="card"><summary>Back up or move your data</summary><p class="note">Copy everything (dishes and plans) as text, or paste a backup to restore it.</p>
+    <div class="row"><button class="btn" id="exp">Copy backup</button></div><label class="f" for="imp">Paste a backup</label><textarea id="imp"></textarea><div class="row" style="margin-top:8px"><button class="btn" id="doImp">Restore</button><button class="btn warn" id="reset">Reset to starter dishes</button></div></details>
+   <p class="note">${ref?'Saved to your Claude account — private to you.':'Saved in this browser only.'}</p>`;
+}
+function render(){renderHeader();({week:renderWeek,dishes:renderDishes,soak:renderSoak,targets:renderTargets}[ui.view]||renderWeek)();
+  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===ui.view))}
+
+/* ---------- slot sheet ---------- */
+function openSheet(html){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('open');$('#sheetBg').classList.add('open')}
+function closeSheet(){$('#sheet').classList.remove('open');$('#sheetBg').classList.remove('open')}
+function candidateWarn(m,i,k,d){const w=[],we=i>=5,wk=ui.wk,s=base(k);if(!m||m==='OUT')return w;
+  if(s!=='lunch'&&s!=='dinner')return w;
+  if(m.live&&!we)w.push('live dish on a weekday');
+  const p=k.endsWith('S')?'s':'a';const o=byId(plate(d,p)[s==='lunch'?'dinner':'lunch']);
+  if(m.roti&&o&&o.roti)w.push('second roti meal today');if(!we&&!m.roti&&o&&!o.roti)w.push('no roti meal today');
+  const all=history(wk);state.plans[wk].days.forEach((x,j)=>{for(const t of MAINK)if(x[t]===m.id&&!(j===i&&t===k))(all[m.id]=all[m.id]||[]).push(dayNum(addDays(wk,j)))});
+  const dn=dayNum(addDays(wk,i)),g=GAP[m.rating]||14;const near=(all[m.id]||[]).filter(x=>Math.abs(x-dn)<g);
+  if(near.length){const dd=Math.min(...near.map(x=>Math.abs(x-dn)));w.push(dd?`used ${dd} day${dd>1?'s':''} away, gap is ${g}`:'already on today')}
+  if(m.rating<=2)w.push('low rated');
+  if(!isSplit(d,s)&&m.who!=='both')w.push(`${WHO[m.who]}'s pick — split this meal instead`);
+  return w}
+function slotChoices(i,k){const s=base(k);const d=state.plans[ui.wk].days[i];
+  let list=state.meals.filter(m=>canSlot(m,s));
+  if(s==='lunch'||s==='dinner'){const who=!isSplit(d,s)?'both':k.endsWith('S')?'shruti':'anup';
+    if(who!=='both')list=list.filter(m=>m.who===who||m.who==='both');
+    const rank=m=>m.who===who?0:m.who==='both'?1:2;list.sort((a,b)=>rank(a)-rank(b)||b.rating-a.rating||a.name.localeCompare(b.name))}
+  else list.sort((a,b)=>b.rating-a.rating||a.name.localeCompare(b.name));
+  return list}
+function openSlot(i,k){
+  const d=state.plans[ui.wk].days[i],s=base(k),split=isSplit(d,s);
+  const who=split?(k.endsWith('S')?' · Shruti':' · Anup'):'';
+  const opts=slotChoices(i,k).map(m=>{const w=candidateWarn(m,i,k,d);return `<button class="opt${d[k]===m.id?' cur':''}" data-pick="${m.id}"><b>${esc(m.name)}${m.who!=='both'?` <span class="chip who">${WHO[m.who]}</span>`:''}</b><span style="color:var(--turd)">${stars(m.rating)}</span><span class="m">${m.m.kcal} kcal · P ${fmt(m.m.p)}g · C ${fmt(m.m.c)}g · Fib ${fmt(m.m.fib)}g${m.roti?' · roti':''}${m.live?' · live':''}${m.saladMeal?' · salad meal':''}</span>${w.length?`<span class="w">${esc(w.join(' · '))}</span>`:''}</button>`}).join('');
+  const canSplit=(s==='lunch'||s==='dinner')&&d[s]!=='OUT';
+  openSheet(`<div class="row"><h2 class="grow" style="font-size:22px">${DAYS[i]} ${s}${who}</h2><button class="btn sm" id="closeS">Done</button></div>
+   <div class="row" style="margin:10px 0"><button class="btn sm" id="slotShuffle">↻ Suggest another</button><button class="btn sm" id="slotLock">${d.locks[k]?'Unlock':'Lock'}</button>
+   ${canSplit?`<button class="btn sm" id="slotSplit">${split?'Make it one shared meal':'Split for Anup & Shruti'}</button>`:''}</div>
+   ${split?`<p class="note" style="margin-top:0">Split meal: ${k.endsWith('S')?"choosing Shruti's plate":"choosing Anup's plate"}. Their own dishes are listed first.</p>`:''}
+   ${s==='dinner'&&!k.endsWith('S')?`<button class="opt${d[k]==='OUT'?' cur':''}" data-pick="OUT"><b>Eating out</b><span></span></button>`:''}
+   ${s==='salad'?`<button class="opt${!d[k]?' cur':''}" data-pick=""><b>No side salad</b><span></span></button>`:''}
+   ${opts||'<p class="note">No dishes of this type yet — add some in Dishes.</p>'}`);
+  $('#sheetBody').dataset.slot=`${i}:${k}`;
+}
+
+/* ---------- dish form ---------- */
+function openDish(id){
+  const defCat=ui.filter==='salad'||ui.filter==='fruit'?ui.filter:'main';
+  const m=id?byId(id):{id:'',cat:defCat,name:'',ing:'',rating:4,when:defCat==='main'?[ui.filter]:[],who:'both',roti:false,live:false,saladMeal:false,soak:'',soakH:0,m:{kcal:0,p:0,c:0,f:0,fib:0,vit:{},src:'est'}};
+  ui.form=JSON.parse(JSON.stringify(m));const mh=m.cat==='main'?'':' hide';
+  openSheet(`<div class="row"><h2 class="grow" style="font-size:22px">${id?'Edit dish':'New dish'}</h2><button class="btn sm" id="closeS">Cancel</button></div>
+   <label class="f" for="fName">Dish name</label><input type="text" id="fName" value="${esc(m.name)}" placeholder="e.g. Rajma chawal">
+   <label class="f" for="fCat">Type</label><select id="fCat">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}"${m.cat===k?' selected':''}>${l}</option>`).join('')}</select>
+   <div class="mainonly${mh}"><span class="f">Serve at</span><div class="ckrow"><label class="ck"><input type="checkbox" id="fL"${m.when.includes('lunch')?' checked':''}><span>Lunch</span></label><label class="ck"><input type="checkbox" id="fD"${m.when.includes('dinner')?' checked':''}><span>Dinner</span></label></div>
+    <span class="f">For</span><div class="seg" id="fWho">${Object.entries(WHO).map(([k,l])=>`<button data-who="${k}" class="${m.who===k?'on':''}">${l}</button>`).join('')}</div>
+    <p class="note" style="margin:4px 0 0">Dishes for one person are used on the weekly split meal, when the other person eats something else.</p></div>
+   <label class="f" for="fIng">What's in one portion</label><textarea id="fIng" placeholder="e.g. 1 bowl rajma, 1 cup rice">${esc(m.ing)}</textarea>
+   <span class="f">Rating</span><div class="stars" id="fStars">${[1,2,3,4,5].map(n=>`<button data-star="${n}" class="${n<=m.rating?'on':''}" aria-label="${n} star">★</button>`).join('')}</div>
+   <div class="mainonly${mh}">
+   <label class="ck"><input type="checkbox" id="fRoti"${m.roti?' checked':''}><span>Roti / paratha based</span></label>
+   <label class="ck"><input type="checkbox" id="fLive"${m.live?' checked':''}><span>Live dish — cook fresh, weekends only (dosa, cheela, pav bhaji)</span></label>
+   <label class="ck"><input type="checkbox" id="fSal"${m.saladMeal?' checked':''}><span>Salad as a complete meal</span></label></div>
+   <div class="tgrid"><div><label class="f" for="fSoak">Soak overnight</label><input type="text" id="fSoak" value="${esc(m.soak)}" placeholder="e.g. Rajma (blank if none)"></div><div><label class="f" for="fSoakH">Soak hours</label><input type="number" id="fSoakH" inputmode="numeric" value="${m.soakH||''}"></div></div>
+   <div class="card" style="margin-top:14px"><div class="row"><b class="grow">Per portion</b><span class="chip ${m.m.src==='ai'?'ai':''}" id="fSrc">${m.m.src==='ai'?'by Claude':m.m.src==='manual'?'edited':'estimate'}</span></div>
+    <div class="tgrid">${[['kcal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g'],['fib','Fiber g']].map(([k,l])=>`<div><label class="f" for="fm-${k}">${l}</label><input type="number" inputmode="decimal" id="fm-${k}" data-m="${k}" value="${m.m[k]}"></div>`).join('')}</div>
+    <p class="vits" id="fVit">${vitLine(m.m.vit||{})}</p><p class="note" id="fNote">${esc(m.m.note||'')}</p>
+    <div class="row">${sample?'<button class="btn sm pri" id="calcAI">Calculate with Claude</button>':''}<button class="btn sm" id="calcEst">Quick estimate</button></div></div>
+   <div class="row" style="margin-top:14px"><button class="btn pri grow" id="saveDish">Save dish</button>${id?'<button class="btn warn" id="delDish">Delete</button>':''}</div>`);
+}
+function readForm(){const f=ui.form;f.name=$('#fName').value.trim();f.cat=$('#fCat').value;f.ing=$('#fIng').value.trim();
+  if(f.cat==='main'){f.when=[...($('#fL').checked?['lunch']:[]),...($('#fD').checked?['dinner']:[])];f.roti=$('#fRoti').checked;f.live=$('#fLive').checked;f.saladMeal=$('#fSal').checked}
+  else{f.when=[];f.who='both';f.roti=false;f.live=false;f.saladMeal=false}
+  f.soak=$('#fSoak').value.trim();f.soakH=+$('#fSoakH').value||0;return f}
+function showFormMacros(){const m=ui.form.m;for(const k of['kcal','p','c','f','fib'])$('#fm-'+k).value=m[k];$('#fVit').textContent=vitLine(m.vit||{});$('#fNote').textContent=m.note||'';
+  $('#fSrc').textContent=m.src==='ai'?'by Claude':m.src==='manual'?'edited':'estimate'}
+async function askClaude(d){
+  const prompt=`You are a nutritionist who knows Indian home cooking well. Estimate the nutrition of ONE portion of this dish, as one person eats it in one meal.
+Dish: ${d.name}
+Type: ${d.cat==='main'?'main meal for '+(d.when.join(' or ')||'lunch or dinner'):TYPES[d.cat]}
+Portion / ingredients: ${d.ing||'(a typical home portion)'}
+Reply with JSON only, no prose:
+{"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"vitamins":{"A":pct,"C":pct,"B9":pct,"B12":pct,"Fe":pct,"Ca":pct},"portion":"the portion you assumed, under 12 words","roti":true if roti/chapati/paratha/flatbread is the base,"live":true if it must be made fresh on a tawa and eaten hot (dosa, cheela, uttapam, pav bhaji),"saladMeal":true if it is a salad eaten as a full meal,"soak":"what must be soaked overnight, or empty string","soakHours":number}
+Vitamins and minerals are % of adult daily value (folate=B9, iron=Fe, calcium=Ca).`;
+  const r=await sample.json(prompt,{modelTier:'default'});
+  const n=x=>Math.max(0,+x||0);const v={};for(const[k]of VITS)if(r.vitamins&&r.vitamins[k])v[k]=n(r.vitamins[k]);
+  return{m:{...round({kcal:n(r.kcal),p:n(r.protein),c:n(r.carbs),f:n(r.fat),fib:n(r.fiber),vit:v}),src:'ai',note:r.portion?'Assumed: '+String(r.portion).slice(0,120):''},flags:r};
+}
+async function refine(id,quiet){const d=byId(id);if(!d||!sample)return;ui.refining.add(id);if(ui.view==='dishes')renderDishes();
+  try{const{m,flags}=await askClaude(d);const cur=byId(id);if(cur&&calcKey(cur)===calcKey(d)){cur.m=m;cur.calcKey=calcKey(cur);if(!cur.soak&&flags.soak){cur.soak=String(flags.soak).slice(0,60);cur.soakH=+flags.soakHours||8}save()}}
+  catch(e){if(!quiet)toast(e&&e.code==='rate_limited'?'Claude is busy — try again in a minute':'Could not reach Claude — kept the estimate');throw e}
+  finally{ui.refining.delete(id);render()}}
+function deleteDish(id){const i=state.meals.findIndex(x=>x.id===id);if(i<0)return;const dish=state.meals[i];const refs=[];
+  state.meals.splice(i,1);
+  for(const[wk,pl]of Object.entries(state.plans))pl.days.forEach((d,j)=>{for(const s of KEYS)if(d[s]===id){refs.push([wk,j,s,!!d.locks[s]]);d[s]=null;d.locks[s]=false}});
+  save();render();
+  toast(`Deleted “${dish.name}”`,'Undo',()=>{if(byId(id))return;state.meals.splice(Math.min(i,state.meals.length),0,dish);
+    for(const[wk,j,s,l]of refs){const d=state.plans[wk]?.days[j];if(d&&!d[s]){d[s]=id;d.locks[s]=l}}save();render();toast('Restored')});
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button,a');if(!t||t.id==='toastB')return;
+  if(t.id==='prevWk'||t.id==='nextWk'){ui.wk=addDays(ui.wk,t.id==='prevWk'?-7:7);render();return}
+  if(t.dataset.jump){if(ui.view!=='week'){location.hash='week'}setTimeout(()=>document.getElementById('day-'+t.dataset.jump)?.scrollIntoView({behavior:'smooth'}),30);return}
+  if(t.id==='shuffle'){generate(ui.wk,keepFrom(ui.wk));render();toast('New week planned — locked meals kept');return}
+  if(t.id==='unlock'){state.plans[ui.wk].days.forEach(d=>d.locks={});save();render();toast('All meals unlocked');return}
+  if(t.dataset.reday){const i=+t.dataset.reday;generate(ui.wk,keepFrom(ui.wk,(j)=>j!==i));render();document.getElementById('day-'+i)?.scrollIntoView({block:'nearest'});return}
+  if(t.dataset.slot){const[i,k]=t.dataset.slot.split(':');openSlot(+i,k);return}
+  if(t.id==='closeS'){closeSheet();return}
+  if(t.dataset.pick!==undefined){const[i,k]=$('#sheetBody').dataset.slot.split(':');const d=state.plans[ui.wk].days[+i];d[k]=t.dataset.pick||null;d.locks[k]=true;
+    const m=byId(d[k]);if(m&&m.saladMeal){d.salad=null;d.locks.salad=true}
+    if(d[k]==='OUT'){d[k+'S']=null;d.locks[k+'S']=false}
+    save();closeSheet();render();toast('Changed and locked — macros updated');return}
+  if(t.id==='slotShuffle'){const[i,k]=$('#sheetBody').dataset.slot.split(':');const d=state.plans[ui.wk].days[+i];const cur=d[k];
+    const list=slotChoices(+i,k).filter(m=>m.id!==cur&&m.id!==d[base(k)==='lunch'?'dinner':'lunch']&&(k!==base(k)?true:m.id!==d[k+'S'])&&(k.endsWith('S')?m.id!==d[base(k)]:true));
+    const clean=list.filter(m=>!candidateWarn(m,+i,k,d).length);const m=pick(clean.length?clean:list,rw);
+    if(!m){toast('No other dish fits here');return}
+    d[k]=m.id;d.locks[k]=false;if(m.saladMeal)d.salad=null;save();openSlot(+i,k);render();toast(`Suggested ${m.name}`);return}
+  if(t.id==='slotLock'){const[i,k]=$('#sheetBody').dataset.slot.split(':');const d=state.plans[ui.wk].days[+i];d.locks[k]=!d.locks[k];save();openSlot(+i,k);render();return}
+  if(t.id==='slotSplit'){const[i,k]=$('#sheetBody').dataset.slot.split(':');const s=base(k);const d=state.plans[ui.wk].days[+i];
+    if(isSplit(d,s)){d[s+'S']=null;d.locks[s+'S']=false;save();closeSheet();render();toast('Back to one shared meal');return}
+    const B=pool(s,'s').filter(m=>m.id!==d[s]);const pref=B.filter(m=>m.who==='shruti');const m=pick(pref.length?pref:B,rw);
+    if(!m){toast('Add another dish for this meal first');return}
+    d[s+'S']=m.id;d.locks[s+'S']=true;d.locks[s]=true;save();openSlot(+i,s+'S');render();toast("Split — now pick Shruti's plate");return}
+  if(t.dataset.filter){ui.filter=t.dataset.filter;renderDishes();return}
+  if(t.dataset.del){deleteDish(t.dataset.del);return}
+  if(t.id==='addDish'){openDish(null);return}
+  if(t.dataset.edit){openDish(t.dataset.edit);return}
+  if(t.dataset.who){e.preventDefault();ui.form.who=t.dataset.who;document.querySelectorAll('#fWho button').forEach(b=>b.classList.toggle('on',b.dataset.who===ui.form.who));return}
+  if(t.dataset.star){e.preventDefault();ui.form.rating=+t.dataset.star;document.querySelectorAll('#fStars button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=ui.form.rating));return}
+  if(t.id==='calcEst'){const f=readForm();if(!f.name&&!f.ing){toast('Add a name or ingredients first');return}f.m=estimate(f.name,f.ing,f.cat);showFormMacros();return}
+  if(t.id==='calcAI'){const f=readForm();if(!f.name){toast('Add a dish name first');return}t.disabled=true;t.textContent='Calculating…';
+    try{const{m,flags}=await askClaude(f);f.m=m;showFormMacros();
+      if(f.cat==='main'){if(flags.roti)$('#fRoti').checked=true;if(flags.live)$('#fLive').checked=true;if(flags.saladMeal)$('#fSal').checked=true}
+      if(flags.soak&&!$('#fSoak').value){$('#fSoak').value=String(flags.soak).slice(0,60);$('#fSoakH').value=+flags.soakHours||8}}
+    catch(err){toast(err&&err.code==='rate_limited'?'Claude is busy — try again in a minute':'Could not reach Claude — use Quick estimate')}
+    t.disabled=false;t.textContent='Calculate with Claude';return}
+  if(t.id==='saveDish'){const f=readForm();if(!f.name){toast('Give the dish a name');return}
+    if(f.cat==='main'&&!f.when.length){toast('Tick lunch, dinner or both');return}
+    const changed=calcKey(f)!==f.calcKey;const zero=!f.m.kcal;let needAI=false;
+    if((f.m.src!=='manual'&&changed)||zero){f.m=estimate(f.name,f.ing,f.cat);needAI=!!sample}
+    f.calcKey=calcKey(f);if(!f.id){f.id=uid();state.meals.push(f)}else{const i=state.meals.findIndex(x=>x.id===f.id);state.meals[i]=f}
+    if(!canSlot(f,ui.filter))ui.filter=f.cat==='main'?f.when[0]:f.cat;save();closeSheet();render();toast('Dish saved');if(needAI)refine(f.id).catch(()=>{});return}
+  if(t.id==='delDish'){closeSheet();deleteDish(ui.form.id);return}
+  if(t.id==='refineAll'){t.disabled=true;const ids=state.meals.filter(m=>m.m.src==='est').map(m=>m.id);let done=0;
+    for(const id of ids){try{await refine(id,true);done++}catch(err){toast(err&&err.code==='rate_limited'?`Paused after ${done} — Claude is busy, try again soon`:`Stopped after ${done} — could not reach Claude`);return}}
+    toast(`Calculated ${done} dishes with Claude`);return}
+  if(t.id==='copySoak'){const l=soakList(ui.wk);const txt=l.map(s=>`${DAYS[(s.i+6)%7]} night (${nice(s.night)}): `+s.items.map(x=>`${x.m.soak}${x.m.soakH?` ${x.m.soakH}h`:''} for ${x.m.name}`).join('; ')).join('\n')||'Nothing to soak';
+    try{await navigator.clipboard.writeText(txt);toast('Soak list copied')}catch(err){toast('Copy not allowed here')}return}
+  if(t.id==='exp'){try{await navigator.clipboard.writeText(JSON.stringify(state));toast('Backup copied')}catch(err){$('#imp').value=JSON.stringify(state);toast('Copy blocked — backup is in the box below')}return}
+  if(t.id==='doImp'){try{const s=migrate(JSON.parse($('#imp').value));if(!s)throw 0;state=s;save();render();toast('Restored')}catch(err){toast('That does not look like a backup')}return}
+  if(t.id==='reset'){if(t.dataset.sure){state=seedState();save();render();toast('Reset to starter dishes')}else{t.dataset.sure=1;t.textContent='Tap again — deletes your dishes and plans'}return}
+});
+$('#sheetBg').addEventListener('click',closeSheet);
+document.addEventListener('change',e=>{if(e.target.id==='fCat')document.querySelectorAll('.mainonly').forEach(x=>x.classList.toggle('hide',e.target.value!=='main'))});
+document.addEventListener('input',e=>{
+  if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;renderDishes();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}
+  if(e.target.dataset.t){const v=+e.target.value;if(v>0){state.targets[e.target.dataset.t]=v;save()}}
+  if(e.target.dataset.m&&ui.form){ui.form.m[e.target.dataset.m]=+e.target.value||0;ui.form.m.src='manual';$('#fSrc').textContent='edited'}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function route(){const h=location.hash.slice(1);ui.view=['week','dishes','soak','targets'].includes(h)?h:'week';closeSheet();render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+route();
+if(ui.view==='week'){const i=(dayNum(today())-dayNum(ui.wk));setTimeout(()=>{if(i>0)document.getElementById('day-'+i)?.scrollIntoView({block:'start'})},50)}
+
+/* ---------- capabilities: Claude + private storage ---------- */
+(async()=>{try{sample=await claude.use('sample');if(sample&&ui.view==='dishes')renderDishes()}catch(e){sample=null}})();
+(async()=>{
+  try{
+    const d=await claude.use('db');const u=await claude.use('user');if(!d||!u)return;
+    const id=await u.id();if(!id)return;
+    const r=d.collection('data/users/'+id).doc('planner');
+    const snap=await r.get();
+    if(snap.exists){const data=migrate(JSON.parse(JSON.stringify(snap.data())));if(data)state=data;ref=r;ready=true;
+      try{localStorage.setItem(LSKEY,JSON.stringify(state))}catch(e){}render()}
+    else if(!snap.metadata||!snap.metadata.fromCache){ref=r;ready=true;save()}
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
