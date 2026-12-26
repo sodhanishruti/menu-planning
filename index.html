@@ -157,7 +157,10 @@ const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const TABS={lunch:'Lunch',dinner:'Dinner',salad:'Side salad',fruit:'Fruit'};
 const TYPES={main:'Main meal',salad:'Side salad',fruit:'Fruit'};
-const WHO={both:'Both',anup:'Anup',shruti:'Shruti'};
+const DEFAULT_PEOPLE={a:'Person 1',s:'Person 2'};
+const nA=()=>(state&&state.people&&state.people.a)||DEFAULT_PEOPLE.a;
+const nS=()=>(state&&state.people&&state.people.s)||DEFAULT_PEOPLE.s;
+const whoName=k=>k==='anup'?nA():k==='shruti'?nS():'Both';
 const GAP={5:7,4:10,3:14,2:30,1:30};
 const VITS=[['A','Vit A'],['C','Vit C'],['B9','Folate'],['B12','B12'],['Fe','Iron'],['Ca','Calcium']];
 const KEYS=['lunch','lunchS','salad','dinner','dinnerS','fruit'];
@@ -265,12 +268,13 @@ function seedState(){
   const meals=SEED.map(([cat,name,ing,rating,o],i)=>{const d={id:'s'+i,cat,name,ing,rating,when:cat==='main'?[...(o.w.includes('l')?['lunch']:[]),...(o.w.includes('d')?['dinner']:[])]:[],
     who:o.who||'both',roti:!!o.roti,live:!!o.live,saladMeal:!!o.saladMeal,soak:o.soak||'',soakH:o.soakH||0};
     d.m=estimate(name,ing,cat);d.calcKey=calcKey(d);return d});
-  return{v:2,meals,plans:{},targets:{kcal:1300,p:50,c:170,f:45,fib:25}};
+  return{v:2,meals,plans:{},targets:{kcal:1300,p:50,c:170,f:45,fib:25},people:{...DEFAULT_PEOPLE}};
 }
 // older saves kept lunch/dinner as separate types with an "also" flag
 function migrate(s){
   if(!s||!Array.isArray(s.meals))return null;
   s.plans=s.plans||{};s.targets=s.targets||{kcal:1300,p:50,c:170,f:45,fib:25};
+  if(!s.people)s.people={a:'Anup',s:'Shruti'}; // saved before names were editable
   if((s.v||1)<2){for(const m of s.meals){const oldKey=[m.cat,m.name,m.ing].join('|').toLowerCase();
       if(m.cat==='lunch'||m.cat==='dinner'){m.when=[m.cat];if(m.also)m.when.push(m.cat==='lunch'?'dinner':'lunch');m.cat='main'}else m.when=[];
       delete m.also;if(!m.who)m.who=(m.id==='s8'&&m.name==='Sambar rice')?'anup':'both';
@@ -299,7 +303,7 @@ $('#toastB').addEventListener('click',()=>{const f=toastAct;toastAct=null;$('#to
 /* ---------- planner ---------- */
 const base=k=>k.replace(/S$/,'');
 const canSlot=(m,s)=>s==='salad'||s==='fruit'?m.cat===s:m.cat==='main'&&m.when.includes(s);
-// who: undefined = shared meal (dishes for both), 'a' = Anup's plate, 's' = Shruti's plate
+// who: undefined = shared meal (dishes for both), 'a' = person 1's plate, 's' = person 2's plate (internal keys stay 'anup'/'shruti' for saved data)
 const pool=(s,who)=>state.meals.filter(m=>canSlot(m,s)&&(s==='salad'||s==='fruit'||(who===undefined?m.who==='both':who==='a'?m.who!=='shruti':m.who!=='anup')));
 const hasPersonal=()=>state.meals.some(m=>m.cat==='main'&&m.who!=='both');
 const isSplit=(d,s)=>!!d[s+'S'];
@@ -321,7 +325,7 @@ function buildOnce(wk,keep){
   days.forEach((d,i)=>{for(const s of['lunch','dinner']){const m=byId(d[s]);if(d.locks[s]&&m&&m.saladMeal&&!sd)sd=[i,s]}});
   if(!sd){const opts=[];days.forEach((d,i)=>{for(const s of['lunch','dinner']){if(d.locks[s]||d.locks[s+'S'])continue;if(s==='dinner'&&i>=5)continue;if(pool(s).some(m=>m.saladMeal&&(i>=5||!m.live)))opts.push([i,s])}});
     sd=opts.length?opts[Math.floor(Math.random()*opts.length)]:null;if(!sd)pen+=40}
-  // one split meal a week (Anup and Shruti eat different dishes)
+  // one split meal a week (the two people eat different dishes)
   let sp=null;
   days.forEach((d,i)=>{for(const s of['lunch','dinner'])if(d.locks[s+'S']&&d[s+'S']&&!sp)sp=[i,s]});
   if(!sp&&hasPersonal()){const opts=[];days.forEach((d,i)=>{for(const s of['lunch','dinner']){if(d.locks[s]||d.locks[s+'S'])continue;if(s==='dinner'&&i>=5)continue;if(sd&&sd[0]===i&&sd[1]===s)continue;opts.push([i,s])}});
@@ -380,26 +384,26 @@ function checkWeek(wk){
     const per={};
     for(const p of['a','s']){const pt=plate(d,p);const L=byId(pt.lunch),D=pt.dinner==='OUT'?null:byId(pt.dinner);const roti=[L,D].filter(m=>m&&m.roti).length;
       per[p]=[];if(!we&&roti===0)per[p].push('No roti/paratha meal today');if(roti>1)per[p].push('Two roti/paratha meals — keep it to one')}
-    for(const x of per.a)if(per.s.includes(x))w.push(x);else w.push('Anup: '+x);
-    for(const x of per.s)if(!per.a.includes(x))w.push('Shruti: '+x);
+    for(const x of per.a)if(per.s.includes(x))w.push(x);else w.push(nA()+': '+x);
+    for(const x of per.s)if(!per.a.includes(x))w.push(nS()+': '+x);
     const ids=[...new Set(MAINK.map(k=>d[k]).filter(x=>x&&x!=='OUT'))];
     for(const id of ids){const m=byId(id);if(!m)continue;
       if(m.live&&!we)w.push(`${m.name} is a live dish — meant for weekends`);
       const g=GAP[m.rating]||14;const near=(all[m.id]||[]).filter(x=>x!==dn&&Math.abs(x-dn)<g);
       if(near.length)w.push(`${m.name} (${m.rating}★) repeats within ${g} days`);
       if(m.rating<=2)w.push(`${m.name} is rated ${m.rating}★ — only if really needed`)}
-    for(const s of['lunch','dinner']){const m=byId(d[s]);if(m&&!isSplit(d,s)&&m.who!=='both')w.push(`${m.name} is ${WHO[m.who]}'s pick — split this ${s} so ${m.who==='anup'?'Shruti':'Anup'} gets something else`)}
+    for(const s of['lunch','dinner']){const m=byId(d[s]);if(m&&!isSplit(d,s)&&m.who!=='both')w.push(`${m.name} is ${whoName(m.who)}'s pick — split this ${s} so ${m.who==='anup'?nS():nA()} gets something else`)}
     if(we&&d.dinner!=='OUT')w.push('Weekend dinner is usually eating out');
     if([d.lunch,d.dinner].some(id=>byId(id)?.saladMeal)&&d.salad)w.push('Salad meal today — skip the side salad');
     if(!d.lunch)w.push('No lunch picked');
     if(!we&&!d.dinner)w.push('No dinner picked');
     if(i===6&&salCount!==1)w.push(salCount?`${salCount} salad meals this week — plan says 1`:'No salad meal this week — add one');
-    if(i===6&&hasPersonal()&&splitCount!==1)w.push(splitCount?`${splitCount} split meals this week — plan says 1`:'No split meal for Anup and Shruti this week — shuffle or split one');
+    if(i===6&&hasPersonal()&&splitCount!==1)w.push(splitCount?`${splitCount} split meals this week — plan says 1`:`No split meal for ${nA()} and ${nS()} this week — shuffle or split one`);
     return w})}
 
 /* ---------- soaking ---------- */
 function soakList(wk){const out=[];const pl=state.plans[wk];if(!pl)return out;
-  pl.days.forEach((d,i)=>{const items=[];for(const s of['lunch','lunchS','salad','dinner','dinnerS']){const m=d[s]==='OUT'?null:byId(d[s]);if(m&&m.soak&&!items.some(x=>x.m.id===m.id))items.push({m,slot:base(s)+(s.endsWith('S')?' (Shruti)':isSplit(d,s)?' (Anup)':'')})}
+  pl.days.forEach((d,i)=>{const items=[];for(const s of['lunch','lunchS','salad','dinner','dinnerS']){const m=d[s]==='OUT'?null:byId(d[s]);if(m&&m.soak&&!items.some(x=>x.m.id===m.id))items.push({m,slot:base(s)+(s.endsWith('S')?` (${nS()})`:isSplit(d,s)?` (${nA()})`:'')})}
     if(items.length)out.push({night:addDays(wk,i-1),forDay:addDays(wk,i),i,items})});return out}
 
 /* ---------- rendering ---------- */
@@ -430,7 +434,7 @@ function dishLine(i,k,d,label,cls){
   return `<button class="slot${cls||''}" data-slot="${i}:${k}"><span class="t">${label}</span><span class="nm">${esc(m.name)} ${fl}<span class="sub">${m.m.kcal} kcal · P ${fmt(m.m.p)}g · Fib ${fmt(m.m.fib)}g${d.locks[k]?' · '+lk:''}</span></span><span class="rt">${stars(m.rating)}</span></button>`;
 }
 function slotHtml(i,s,d){const lab={lunch:'Lunch',salad:'Salad',dinner:'Dinner',fruit:'Fruit'}[s];
-  if((s==='lunch'||s==='dinner')&&isSplit(d,s))return dishLine(i,s,d,`${lab}<em>Anup</em>`)+dishLine(i,s+'S',d,`<em>Shruti</em>`,' split2');
+  if((s==='lunch'||s==='dinner')&&isSplit(d,s))return dishLine(i,s,d,`${lab}<em>${esc(nA())}</em>`)+dishLine(i,s+'S',d,`<em>${esc(nS())}</em>`,' split2');
   return dishLine(i,s,d,lab)}
 function renderWeek(){
   const wk=ui.wk;if(!state.plans[wk])generate(wk,keepFrom(wk));
@@ -448,7 +452,7 @@ function renderWeek(){
     const ta=dayTotals(d,'a'),ts=dayTotals(d,'s');
     return `<section class="card day${date===td?' istoday':''}" id="day-${i}"><div class="dh"><h3>${DAYS[i]}</h3><span class="date">${nice(date)}${date===td?' · today':''}</span><span class="grow"></span><button class="btn sm" data-reday="${i}" aria-label="Shuffle ${DAYS[i]}">↻ Day</button></div>
      ${slotHtml(i,'lunch',d)}${slotHtml(i,'salad',d)}${slotHtml(i,'dinner',d)}${slotHtml(i,'fruit',d)}
-     ${sp?`<div class="pl">Anup</div>${meters(ta,T)}<div class="pl">Shruti</div>${meters(ts,T)}`:meters(ta,T)}
+     ${sp?`<div class="pl">${esc(nA())}</div>${meters(ta,T)}<div class="pl">${esc(nS())}</div>${meters(ts,T)}`:meters(ta,T)}
      <div class="vits">${vitLine(ta.vit)}</div>
      ${nx?`<div class="soak"><b>Soak tonight</b> for ${DAYS[i+1]}: ${nx.items.map(x=>esc(x.m.soak)+(x.m.soakH?` (${x.m.soakH} h)`:'')).join(', ')}</div>`:''}
      ${warns[i].length?`<ul class="warn">${warns[i].map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</section>`}).join('');
@@ -469,7 +473,7 @@ function renderDishes(){
      <span class="m">${esc(m.ing||'')}</span>
      <span class="m">${ui.refining.has(m.id)?'Calculating…':`${m.m.kcal} kcal · Protein ${m.m.p}g · Carbs ${m.m.c}g · Fat ${m.m.f}g · Fiber ${m.m.fib}g`}</span>
      <span class="m">${vitLine(m.m.vit||{})}</span>
-     <span class="fl">${m.cat==='main'?`<span class="chip">${whenText(m)}</span>`:''}${m.cat==='main'&&m.who!=='both'?`<span class="chip who">for ${WHO[m.who]}</span>`:''}${m.roti?'<span class="chip roti">roti/paratha</span>':''}${m.live?'<span class="chip live">live · weekend</span>':''}${m.saladMeal?'<span class="chip salad">salad meal</span>':''}${m.soak?`<span class="chip">soak: ${esc(m.soak)}</span>`:''}<span class="chip ${m.m.src==='ai'?'ai':''}">${srcLabel(m.m)}</span></span></button>
+     <span class="fl">${m.cat==='main'?`<span class="chip">${whenText(m)}</span>`:''}${m.cat==='main'&&m.who!=='both'?`<span class="chip who">for ${esc(whoName(m.who))}</span>`:''}${m.roti?'<span class="chip roti">roti/paratha</span>':''}${m.live?'<span class="chip live">live · weekend</span>':''}${m.saladMeal?'<span class="chip salad">salad meal</span>':''}${m.soak?`<span class="chip">soak: ${esc(m.soak)}</span>`:''}<span class="chip ${m.m.src==='ai'?'ai':''}">${srcLabel(m.m)}</span></span></button>
      <button class="del" data-del="${m.id}" aria-label="Delete ${esc(m.name)}">${trash}</button></div>`).join('')||'<p class="note">No dishes here yet. Add your first one.</p>'}
    <p class="note">Macros are for one portion, as described under each dish.${state.meals.some(m=>/^s\d+$/.test(m.id))?' Starter dishes are examples — edit, rate or delete them.':''}</p>`;
 }
@@ -478,13 +482,16 @@ function renderSoak(){
   const l=soakList(wk);
   $('#main').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Soak overnight</h2><p class="note" style="margin-top:0">For ${nice(wk)} – ${nice(addDays(wk,6))}. Soak the night before the meal.</p>
    <div class="card">${l.length?l.map(s=>`<div class="nightrow"><div class="when">${DAYS[(s.i+6)%7]} night<small>${nice(s.night)}${s.night===today()?' · tonight':''}</small></div>
-     <div>${s.items.map(x=>`<div><b>${esc(x.m.soak)}</b>${x.m.soakH?` · ${x.m.soakH} h`:''}<div class="note">for ${DAYS[s.i]} ${x.slot}: ${esc(x.m.name)}</div></div>`).join('')}</div></div>`).join(''):'<p class="note">Nothing to soak this week.</p>'}</div>
+     <div>${s.items.map(x=>`<div><b>${esc(x.m.soak)}</b>${x.m.soakH?` · ${x.m.soakH} h`:''}<div class="note">for ${DAYS[s.i]} ${esc(x.slot)}: ${esc(x.m.name)}</div></div>`).join('')}</div></div>`).join(''):'<p class="note">Nothing to soak this week.</p>'}</div>
    <button class="btn" id="copySoak">Copy soak list</button>`;
 }
 function renderTargets(){
   const T=state.targets;
   $('#main').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Daily targets</h2><p class="note" style="margin-top:0">Per person, for lunch + dinner + side salad + fruit (breakfast and snacks not included). The planner picks meals to get each day close to these.</p>
    <div class="card tgrid">${[['kcal','Calories','kcal'],['p','Protein','g'],['fib','Fiber','g'],['c','Carbs (max)','g'],['f','Fat (max)','g']].map(([k,l,u])=>`<div><label class="f" for="t-${k}">${l} (${u})</label><input type="number" inputmode="decimal" id="t-${k}" data-t="${k}" value="${T[k]}"></div>`).join('')}</div>
+   <div class="card"><h3 style="font-size:19px">Who's eating</h3>
+    <p class="note" style="margin:4px 0 0">Used for dishes marked for one person and the weekly split meal.</p>
+    <div class="tgrid"><div><label class="f" for="pA">Person 1</label><input type="text" id="pA" maxlength="20" value="${esc(nA())}"></div><div><label class="f" for="pS">Person 2</label><input type="text" id="pS" maxlength="20" value="${esc(nS())}"></div></div></div>
    <div class="card"><h3 style="font-size:19px">AI for nutrition</h3>
     <p class="note" style="margin:4px 0 0">Works out nutrition for each dish when you save it. Inside claude.ai, Claude does this. Anywhere else (like GitHub Pages), paste your own Google AI Studio key.</p>
     <label class="f" for="aiProv">Use</label><select id="aiProv">${[['auto','Automatic — Claude on claude.ai, otherwise Gemini'],['gemini','Gemini (my Google AI Studio key)'],['claude','Claude (only inside claude.ai)'],['off','Built-in estimate only']].map(([k,l])=>`<option value="${k}"${aiCfg.provider===k?' selected':''}>${l}</option>`).join('')}</select>
@@ -492,14 +499,22 @@ function renderTargets(){
     <label class="f" for="aiModel">Gemini model</label><input type="text" id="aiModel" autocapitalize="off" spellcheck="false" value="${esc(aiCfg.model)}">
     <div class="row" style="margin-top:10px"><button class="btn sm" id="aiShow">Show key</button><button class="btn sm pri" id="aiTest">Test key</button><button class="btn sm warn" id="aiClear">Remove key</button></div>
     <p class="note" id="aiStatus" style="color:var(--ink);font-weight:600">${esc(aiStatus())}</p>
-    <p class="note">Get a free key at <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. The key stays in this browser on this device only: it is not in backups, your Claude account or the app's code. Anyone using this browser could find it, so remove it on shared devices. For extra safety, restrict the key to your website's address in Google Cloud console.</p></div>
+    <details${aiCfg.key?'':' open'}><summary>How to get a free key (about 2 minutes)</summary><ol class="rules">
+     <li>Open <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> and sign in with a Google account.</li>
+     <li>The first time, accept Google's terms when asked.</li>
+     <li>Tap <b>Create API key</b>. If it asks for a project, pick the one it suggests or create a new one.</li>
+     <li>Copy the key. It's a long code that usually starts with <b>AIza</b>.</li>
+     <li>Paste it in the box above, then tap <b>Test key</b>.</li>
+     <li>Optional: on the Dishes tab, tap <b>Calculate all with Gemini</b> to replace the quick estimates.</li></ol>
+     <p class="note">No card is needed. The free tier has a daily limit, which is plenty for a dish list. On the free tier Google may use what you send to improve its products. Here that's only dish names and ingredients.</p></details>
+    <p class="note">The key stays in this browser on this device only: it is not in backups, your Claude account or the app's code. Anyone using this browser could find it, so remove it on shared devices. For extra safety, restrict the key to your website's address in Google Cloud console.</p></div>
    <details class="card"><summary>Planning rules in use</summary><ul class="rules">
     <li>Lunch is a main dish plus a side salad; dinner is one dish; one fruit a day. Each main dish can be set for lunch, dinner or both.</li>
-    <li>Exactly one roti/paratha meal on weekdays, never two in a day — checked for Anup and Shruti separately.</li>
+    <li>Exactly one roti/paratha meal on weekdays, never two in a day — checked for ${esc(nA())} and ${esc(nS())} separately.</li>
     <li>Live dishes (dosa, cheela, pav bhaji…) only on Saturday and Sunday lunch.</li>
     <li>Saturday and Sunday dinner: eating out.</li>
     <li>One salad meal a week (lunch or dinner). That day, no side salad.</li>
-    <li>One split meal a week: Anup gets one of his dishes and Shruti gets one of hers (or a dish for both). Dishes marked for only one person are planned only on that split meal.</li>
+    <li>One split meal a week: ${esc(nA())} and ${esc(nS())} each get one of their own dishes (or a dish for both). Dishes marked for only one person are planned only on that split meal.</li>
     <li>Repeat gaps: 5★ every 7 days, 4★ every 10, 3★ every 14, 2★ and 1★ once in 30 days and only when nothing else fits. Gaps count across weeks. Fruits and side salads just avoid back-to-back days.</li>
     <li>Among meals that fit the rules, the planner tries 350 weeks and keeps the one closest to your targets, leaning to higher-rated dishes.</li></ul></details>
    <details class="card"><summary>Back up or move your data</summary><p class="note">Copy everything (dishes and plans) as text, or paste a backup to restore it.</p>
@@ -521,7 +536,7 @@ function candidateWarn(m,i,k,d){const w=[],we=i>=5,wk=ui.wk,s=base(k);if(!m||m==
   const dn=dayNum(addDays(wk,i)),g=GAP[m.rating]||14;const near=(all[m.id]||[]).filter(x=>Math.abs(x-dn)<g);
   if(near.length){const dd=Math.min(...near.map(x=>Math.abs(x-dn)));w.push(dd?`used ${dd} day${dd>1?'s':''} away, gap is ${g}`:'already on today')}
   if(m.rating<=2)w.push('low rated');
-  if(!isSplit(d,s)&&m.who!=='both')w.push(`${WHO[m.who]}'s pick — split this meal instead`);
+  if(!isSplit(d,s)&&m.who!=='both')w.push(`${whoName(m.who)}'s pick — split this meal instead`);
   return w}
 function slotChoices(i,k){const s=base(k);const d=state.plans[ui.wk].days[i];
   let list=state.meals.filter(m=>canSlot(m,s));
@@ -532,13 +547,13 @@ function slotChoices(i,k){const s=base(k);const d=state.plans[ui.wk].days[i];
   return list}
 function openSlot(i,k){
   const d=state.plans[ui.wk].days[i],s=base(k),split=isSplit(d,s);
-  const who=split?(k.endsWith('S')?' · Shruti':' · Anup'):'';
-  const opts=slotChoices(i,k).map(m=>{const w=candidateWarn(m,i,k,d);return `<button class="opt${d[k]===m.id?' cur':''}" data-pick="${m.id}"><b>${esc(m.name)}${m.who!=='both'?` <span class="chip who">${WHO[m.who]}</span>`:''}</b><span style="color:var(--turd)">${stars(m.rating)}</span><span class="m">${m.m.kcal} kcal · P ${fmt(m.m.p)}g · C ${fmt(m.m.c)}g · Fib ${fmt(m.m.fib)}g${m.roti?' · roti':''}${m.live?' · live':''}${m.saladMeal?' · salad meal':''}</span>${w.length?`<span class="w">${esc(w.join(' · '))}</span>`:''}</button>`}).join('');
+  const who=split?' · '+esc(k.endsWith('S')?nS():nA()):'';
+  const opts=slotChoices(i,k).map(m=>{const w=candidateWarn(m,i,k,d);return `<button class="opt${d[k]===m.id?' cur':''}" data-pick="${m.id}"><b>${esc(m.name)}${m.who!=='both'?` <span class="chip who">${esc(whoName(m.who))}</span>`:''}</b><span style="color:var(--turd)">${stars(m.rating)}</span><span class="m">${m.m.kcal} kcal · P ${fmt(m.m.p)}g · C ${fmt(m.m.c)}g · Fib ${fmt(m.m.fib)}g${m.roti?' · roti':''}${m.live?' · live':''}${m.saladMeal?' · salad meal':''}</span>${w.length?`<span class="w">${esc(w.join(' · '))}</span>`:''}</button>`}).join('');
   const canSplit=(s==='lunch'||s==='dinner')&&d[s]!=='OUT';
   openSheet(`<div class="row"><h2 class="grow" style="font-size:22px">${DAYS[i]} ${s}${who}</h2><button class="btn sm" id="closeS">Done</button></div>
    <div class="row" style="margin:10px 0"><button class="btn sm" id="slotShuffle">↻ Suggest another</button><button class="btn sm" id="slotLock">${d.locks[k]?'Unlock':'Lock'}</button>
-   ${canSplit?`<button class="btn sm" id="slotSplit">${split?'Make it one shared meal':'Split for Anup & Shruti'}</button>`:''}</div>
-   ${split?`<p class="note" style="margin-top:0">Split meal: ${k.endsWith('S')?"choosing Shruti's plate":"choosing Anup's plate"}. Their own dishes are listed first.</p>`:''}
+   ${canSplit?`<button class="btn sm" id="slotSplit">${split?'Make it one shared meal':`Split for ${esc(nA())} & ${esc(nS())}`}</button>`:''}</div>
+   ${split?`<p class="note" style="margin-top:0">Split meal: choosing ${esc(k.endsWith('S')?nS():nA())}'s plate. Their own dishes are listed first.</p>`:''}
    ${s==='dinner'&&!k.endsWith('S')?`<button class="opt${d[k]==='OUT'?' cur':''}" data-pick="OUT"><b>Eating out</b><span></span></button>`:''}
    ${s==='salad'?`<button class="opt${!d[k]?' cur':''}" data-pick=""><b>No side salad</b><span></span></button>`:''}
    ${opts||'<p class="note">No dishes of this type yet — add some in Dishes.</p>'}`);
@@ -554,7 +569,7 @@ function openDish(id){
    <label class="f" for="fName">Dish name</label><input type="text" id="fName" value="${esc(m.name)}" placeholder="e.g. Rajma chawal">
    <label class="f" for="fCat">Type</label><select id="fCat">${Object.entries(TYPES).map(([k,l])=>`<option value="${k}"${m.cat===k?' selected':''}>${l}</option>`).join('')}</select>
    <div class="mainonly${mh}"><span class="f">Serve at</span><div class="ckrow"><label class="ck"><input type="checkbox" id="fL"${m.when.includes('lunch')?' checked':''}><span>Lunch</span></label><label class="ck"><input type="checkbox" id="fD"${m.when.includes('dinner')?' checked':''}><span>Dinner</span></label></div>
-    <span class="f">For</span><div class="seg" id="fWho">${Object.entries(WHO).map(([k,l])=>`<button data-who="${k}" class="${m.who===k?'on':''}">${l}</button>`).join('')}</div>
+    <span class="f">For</span><div class="seg" id="fWho">${['both','anup','shruti'].map(k=>`<button data-who="${k}" class="${m.who===k?'on':''}">${esc(whoName(k))}</button>`).join('')}</div>
     <p class="note" style="margin:4px 0 0">Dishes for one person are used on the weekly split meal, when the other person eats something else.</p></div>
    <label class="f" for="fIng">What's in one portion</label><textarea id="fIng" placeholder="e.g. 1 bowl rajma, 1 cup rice">${esc(m.ing)}</textarea>
    <span class="f">Rating</span><div class="stars" id="fStars">${[1,2,3,4,5].map(n=>`<button data-star="${n}" class="${n<=m.rating?'on':''}" aria-label="${n} star">★</button>`).join('')}</div>
@@ -651,7 +666,7 @@ document.addEventListener('click',async e=>{
     if(isSplit(d,s)){d[s+'S']=null;d.locks[s+'S']=false;save();closeSheet();render();toast('Back to one shared meal');return}
     const B=pool(s,'s').filter(m=>m.id!==d[s]);const pref=B.filter(m=>m.who==='shruti');const m=pick(pref.length?pref:B,rw);
     if(!m){toast('Add another dish for this meal first');return}
-    d[s+'S']=m.id;d.locks[s+'S']=true;d.locks[s]=true;save();openSlot(+i,s+'S');render();toast("Split — now pick Shruti's plate");return}
+    d[s+'S']=m.id;d.locks[s+'S']=true;d.locks[s]=true;save();openSlot(+i,s+'S');render();toast(`Split — now pick ${nS()}'s plate`);return}
   if(t.dataset.filter){ui.filter=t.dataset.filter;renderDishes();return}
   if(t.dataset.del){deleteDish(t.dataset.del);return}
   if(t.id==='addDish'){openDish(null);return}
@@ -692,6 +707,7 @@ document.addEventListener('change',e=>{if(e.target.id==='aiProv'){aiCfg.provider
   if(e.target.id==='fCat')document.querySelectorAll('.mainonly').forEach(x=>x.classList.toggle('hide',e.target.value!=='main'))});
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;renderDishes();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}
+  if(e.target.id==='pA'||e.target.id==='pS'){state.people=state.people||{...DEFAULT_PEOPLE};state.people[e.target.id==='pA'?'a':'s']=e.target.value.trim().slice(0,20)||DEFAULT_PEOPLE[e.target.id==='pA'?'a':'s'];save();renderHeader()}
   if(e.target.id==='aiKey'||e.target.id==='aiModel'){aiCfg[e.target.id==='aiKey'?'key':'model']=e.target.value.trim();saveAi();$('#aiStatus').textContent=aiStatus()}
   if(e.target.dataset.t){const v=+e.target.value;if(v>0){state.targets[e.target.dataset.t]=v;save()}}
   if(e.target.dataset.m&&ui.form){ui.form.m[e.target.dataset.m]=+e.target.value||0;ui.form.m.src='manual';$('#fSrc').textContent='edited'}

@@ -6,7 +6,7 @@ The whole app is one file, `index.html`, with no build step. Open it in a browse
 
 ## What it does
 
-- **Dishes:** a list you can edit. Each dish has a type (main meal, side salad or fruit), whether it suits lunch, dinner or both, who it is for (both, Anup or Shruti) and a 1–5 rating. You can also mark it as roti/paratha-based, a live dish, a salad meal, or something to soak overnight.
+- **Dishes:** a list you can edit. Each dish has a type (main meal, side salad or fruit), whether it suits lunch, dinner or both, who it is for (both, or one of the two people) and a 1–5 rating. You can also mark it as roti/paratha-based, a live dish, a salad meal, or something to soak overnight.
 - **Nutrition per portion:** calories, protein, carbs, fat, fiber and key vitamins. It gives a quick built-in estimate first. Then AI calculates it properly: Claude inside claude.ai, or Gemini anywhere else with your own key (see below).
 - **Weekly plan:** made in advance, and you can shuffle the week, one day or one meal. You can also swap a meal by hand, and nutrition is worked out again. Meals you change are locked so shuffling keeps them.
 - **Soak list:** what to soak each night, and for which meal.
@@ -18,7 +18,7 @@ The whole app is one file, `index.html`, with no build step. Open it in a browse
 - **Live dishes** (dosa, cheela, pav bhaji…) only on weekends.
 - **Saturday and Sunday dinner:** eating out.
 - **Salad meal:** one a week. That day there's no side salad.
-- **Split meal:** one a week, where Anup and Shruti each get a different dish.
+- **Split meal:** one a week, where the two people each get a different dish. Set their names in the Targets tab.
 - **Repeat gaps:** a 5★ dish at most every 7 days, 4★ every 10, 3★ every 14. 2★ and 1★ dishes at most once in 30 days, and only when nothing else fits.
 - **Nutrition:** among plans that fit the rules, it picks the one closest to your daily targets.
 
