@@ -86,7 +86,7 @@ main{padding:16px 0}
 .seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .seg button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-input[type=text],input[type=number],input[type=search],select,textarea{width:100%;min-height:44px;font-size:16px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+input[type=text],input[type=password],input[type=number],input[type=search],select,textarea{width:100%;min-height:44px;font-size:16px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
 textarea{min-height:76px;resize:vertical}
 label.f,.f{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 .ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
@@ -462,13 +462,14 @@ function renderDishes(){
   $('#main').innerHTML=`<div class="row" style="margin-bottom:10px"><h2 class="grow" style="font-size:24px">Your dishes</h2><button class="btn pri" id="addDish">+ Add dish</button></div>
    <div class="seg" style="margin-bottom:10px">${Object.entries(TABS).map(([k,l])=>`<button data-filter="${k}" class="${ui.filter===k?'on':''}">${l} · ${state.meals.filter(m=>inTab(m,k)).length}</button>`).join('')}</div>
    <input type="search" id="q" placeholder="Search dishes" value="${esc(ui.q)}" aria-label="Search dishes" style="margin-bottom:10px">
-   ${sample&&todo?`<div class="card row"><span class="grow note">${todo} dish${todo>1?'es use':' uses'} a quick estimate. Claude can work out each one properly.</span><button class="btn sm" id="refineAll">Calculate all with Claude</button></div>`:''}
+   ${aiProv()&&todo?`<div class="card row"><span class="grow note">${todo} dish${todo>1?'es use':' uses'} a quick estimate. ${aiName()} can work out each one properly.</span><button class="btn sm" id="refineAll">Calculate all with ${aiName()}</button></div>`:''}
+   ${!aiProv()&&todo?`<p class="note">${todo} dish${todo>1?'es use':' uses'} a quick estimate. To have AI calculate nutrition, add a Google AI Studio key in <a href="#targets">Targets</a>.</p>`:''}
    ${orphan.length?`<p class="note" style="color:var(--chili)">${orphan.length} main dish${orphan.length>1?'es have':' has'} no lunch or dinner set, so ${orphan.length>1?'they are':'it is'} never planned.</p>`:''}
    ${list.map(m=>`<div class="dish"><button class="dbody" data-edit="${m.id}"><span class="nm">${esc(m.name)}</span><span class="rt" style="color:var(--turd);font-weight:700">${stars(m.rating)}</span>
      <span class="m">${esc(m.ing||'')}</span>
      <span class="m">${ui.refining.has(m.id)?'Calculating…':`${m.m.kcal} kcal · Protein ${m.m.p}g · Carbs ${m.m.c}g · Fat ${m.m.f}g · Fiber ${m.m.fib}g`}</span>
      <span class="m">${vitLine(m.m.vit||{})}</span>
-     <span class="fl">${m.cat==='main'?`<span class="chip">${whenText(m)}</span>`:''}${m.cat==='main'&&m.who!=='both'?`<span class="chip who">for ${WHO[m.who]}</span>`:''}${m.roti?'<span class="chip roti">roti/paratha</span>':''}${m.live?'<span class="chip live">live · weekend</span>':''}${m.saladMeal?'<span class="chip salad">salad meal</span>':''}${m.soak?`<span class="chip">soak: ${esc(m.soak)}</span>`:''}<span class="chip ${m.m.src==='ai'?'ai':''}">${m.m.src==='ai'?'by Claude':m.m.src==='manual'?'edited':'estimate'}</span></span></button>
+     <span class="fl">${m.cat==='main'?`<span class="chip">${whenText(m)}</span>`:''}${m.cat==='main'&&m.who!=='both'?`<span class="chip who">for ${WHO[m.who]}</span>`:''}${m.roti?'<span class="chip roti">roti/paratha</span>':''}${m.live?'<span class="chip live">live · weekend</span>':''}${m.saladMeal?'<span class="chip salad">salad meal</span>':''}${m.soak?`<span class="chip">soak: ${esc(m.soak)}</span>`:''}<span class="chip ${m.m.src==='ai'?'ai':''}">${srcLabel(m.m)}</span></span></button>
      <button class="del" data-del="${m.id}" aria-label="Delete ${esc(m.name)}">${trash}</button></div>`).join('')||'<p class="note">No dishes here yet. Add your first one.</p>'}
    <p class="note">Macros are for one portion, as described under each dish.${state.meals.some(m=>/^s\d+$/.test(m.id))?' Starter dishes are examples — edit, rate or delete them.':''}</p>`;
 }
@@ -484,6 +485,14 @@ function renderTargets(){
   const T=state.targets;
   $('#main').innerHTML=`<h2 style="font-size:24px;margin-bottom:6px">Daily targets</h2><p class="note" style="margin-top:0">Per person, for lunch + dinner + side salad + fruit (breakfast and snacks not included). The planner picks meals to get each day close to these.</p>
    <div class="card tgrid">${[['kcal','Calories','kcal'],['p','Protein','g'],['fib','Fiber','g'],['c','Carbs (max)','g'],['f','Fat (max)','g']].map(([k,l,u])=>`<div><label class="f" for="t-${k}">${l} (${u})</label><input type="number" inputmode="decimal" id="t-${k}" data-t="${k}" value="${T[k]}"></div>`).join('')}</div>
+   <div class="card"><h3 style="font-size:19px">AI for nutrition</h3>
+    <p class="note" style="margin:4px 0 0">Works out nutrition for each dish when you save it. Inside claude.ai, Claude does this. Anywhere else (like GitHub Pages), paste your own Google AI Studio key.</p>
+    <label class="f" for="aiProv">Use</label><select id="aiProv">${[['auto','Automatic — Claude on claude.ai, otherwise Gemini'],['gemini','Gemini (my Google AI Studio key)'],['claude','Claude (only inside claude.ai)'],['off','Built-in estimate only']].map(([k,l])=>`<option value="${k}"${aiCfg.provider===k?' selected':''}>${l}</option>`).join('')}</select>
+    <label class="f" for="aiKey">Google AI Studio API key</label><input type="password" id="aiKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key here" value="${esc(aiCfg.key)}">
+    <label class="f" for="aiModel">Gemini model</label><input type="text" id="aiModel" autocapitalize="off" spellcheck="false" value="${esc(aiCfg.model)}">
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="aiShow">Show key</button><button class="btn sm pri" id="aiTest">Test key</button><button class="btn sm warn" id="aiClear">Remove key</button></div>
+    <p class="note" id="aiStatus" style="color:var(--ink);font-weight:600">${esc(aiStatus())}</p>
+    <p class="note">Get a free key at <a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>. The key stays in this browser on this device only: it is not in backups, your Claude account or the app's code. Anyone using this browser could find it, so remove it on shared devices. For extra safety, restrict the key to your website's address in Google Cloud console.</p></div>
    <details class="card"><summary>Planning rules in use</summary><ul class="rules">
     <li>Lunch is a main dish plus a side salad; dinner is one dish; one fruit a day. Each main dish can be set for lunch, dinner or both.</li>
     <li>Exactly one roti/paratha meal on weekdays, never two in a day — checked for Anup and Shruti separately.</li>
@@ -554,10 +563,10 @@ function openDish(id){
    <label class="ck"><input type="checkbox" id="fLive"${m.live?' checked':''}><span>Live dish — cook fresh, weekends only (dosa, cheela, pav bhaji)</span></label>
    <label class="ck"><input type="checkbox" id="fSal"${m.saladMeal?' checked':''}><span>Salad as a complete meal</span></label></div>
    <div class="tgrid"><div><label class="f" for="fSoak">Soak overnight</label><input type="text" id="fSoak" value="${esc(m.soak)}" placeholder="e.g. Rajma (blank if none)"></div><div><label class="f" for="fSoakH">Soak hours</label><input type="number" id="fSoakH" inputmode="numeric" value="${m.soakH||''}"></div></div>
-   <div class="card" style="margin-top:14px"><div class="row"><b class="grow">Per portion</b><span class="chip ${m.m.src==='ai'?'ai':''}" id="fSrc">${m.m.src==='ai'?'by Claude':m.m.src==='manual'?'edited':'estimate'}</span></div>
+   <div class="card" style="margin-top:14px"><div class="row"><b class="grow">Per portion</b><span class="chip ${m.m.src==='ai'?'ai':''}" id="fSrc">${srcLabel(m.m)}</span></div>
     <div class="tgrid">${[['kcal','Calories'],['p','Protein g'],['c','Carbs g'],['f','Fat g'],['fib','Fiber g']].map(([k,l])=>`<div><label class="f" for="fm-${k}">${l}</label><input type="number" inputmode="decimal" id="fm-${k}" data-m="${k}" value="${m.m[k]}"></div>`).join('')}</div>
     <p class="vits" id="fVit">${vitLine(m.m.vit||{})}</p><p class="note" id="fNote">${esc(m.m.note||'')}</p>
-    <div class="row">${sample?'<button class="btn sm pri" id="calcAI">Calculate with Claude</button>':''}<button class="btn sm" id="calcEst">Quick estimate</button></div></div>
+    <div class="row">${aiProv()?`<button class="btn sm pri" id="calcAI">Calculate with ${aiName()}</button>`:''}<button class="btn sm" id="calcEst">Quick estimate</button></div></div>
    <div class="row" style="margin-top:14px"><button class="btn pri grow" id="saveDish">Save dish</button>${id?'<button class="btn warn" id="delDish">Delete</button>':''}</div>`);
 }
 function readForm(){const f=ui.form;f.name=$('#fName').value.trim();f.cat=$('#fCat').value;f.ing=$('#fIng').value.trim();
@@ -565,8 +574,34 @@ function readForm(){const f=ui.form;f.name=$('#fName').value.trim();f.cat=$('#fC
   else{f.when=[];f.who='both';f.roti=false;f.live=false;f.saladMeal=false}
   f.soak=$('#fSoak').value.trim();f.soakH=+$('#fSoakH').value||0;return f}
 function showFormMacros(){const m=ui.form.m;for(const k of['kcal','p','c','f','fib'])$('#fm-'+k).value=m[k];$('#fVit').textContent=vitLine(m.vit||{});$('#fNote').textContent=m.note||'';
-  $('#fSrc').textContent=m.src==='ai'?'by Claude':m.src==='manual'?'edited':'estimate'}
-async function askClaude(d){
+  $('#fSrc').textContent=srcLabel(m)}
+/* ---------- AI for nutrition: Claude on claude.ai, or Gemini with the person's own key ---------- */
+const AIKEY='thali-ai-settings';
+let aiCfg={provider:'auto',key:'',model:'gemini-flash-latest'};
+try{const raw=localStorage.getItem(AIKEY);if(raw)aiCfg={...aiCfg,...JSON.parse(raw)}}catch(e){}
+function saveAi(){try{localStorage.setItem(AIKEY,JSON.stringify(aiCfg))}catch(e){}}
+function aiProv(){const p=aiCfg.provider;if(p==='off')return null;if(p==='gemini')return aiCfg.key?'gemini':null;if(p==='claude')return sample?'claude':null;return sample?'claude':aiCfg.key?'gemini':null}
+const aiName=()=>aiProv()==='gemini'?'Gemini':'Claude';
+const srcLabel=m=>m.src==='ai'?'by '+(m.by||'Claude'):m.src==='manual'?'edited':'estimate';
+function aiStatus(){const p=aiProv();if(p==='claude')return 'Now using Claude.';if(p==='gemini')return `Now using Gemini (${aiCfg.model||'gemini-flash-latest'}).`;
+  if(aiCfg.provider==='off')return 'Now using the built-in estimate only.';if(aiCfg.provider==='claude')return 'Claude is only available inside claude.ai — using the built-in estimate.';return 'No key yet — using the built-in estimate. Paste a key to turn on Gemini.'}
+function aiError(err){const c=err&&err.code;if(c==='rate_limited')return `${aiName()} is busy or over its free limit — try again in a minute`;
+  if(c==='bad_key')return 'Google turned down the key — check it in Targets';if(c==='bad_model')return 'Gemini model not found — check the model name in Targets';
+  if(c==='network')return err.message;return `Could not reach ${aiName()}${err&&err.message?' — '+String(err.message).slice(0,90):''}`}
+async function callGemini(prompt){
+  const model=(aiCfg.model||'gemini-flash-latest').trim().replace(/^models\//,'');
+  const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(aiCfg.key.trim())}`;
+  let res;
+  try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:0.2}})})}
+  catch(e){throw{code:'network',message:'Could not reach Google. Check your connection — inside claude.ai, outside sites are blocked, so Claude is used there.'}}
+  if(!res.ok){let msg='';try{msg=(await res.json()).error?.message||''}catch(e){}
+    throw{code:res.status===429?'rate_limited':res.status===404?'bad_model':(res.status===400||res.status===401||res.status===403)&&/key|permission|denied|unauth/i.test(msg)?'bad_key':'http',message:msg||'HTTP '+res.status}}
+  const j=await res.json();const txt=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('').trim();
+  if(!txt)throw{code:'empty',message:j.promptFeedback?.blockReason?'blocked: '+j.promptFeedback.blockReason:'empty answer'};
+  try{return JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g,''))}catch(e){throw{code:'parse',message:'answer was not valid JSON'}}
+}
+async function askAI(d){
+  const prov=aiProv();if(!prov)throw{code:'not_set',message:'no AI set up'};
   const prompt=`You are a nutritionist who knows Indian home cooking well. Estimate the nutrition of ONE portion of this dish, as one person eats it in one meal.
 Dish: ${d.name}
 Type: ${d.cat==='main'?'main meal for '+(d.when.join(' or ')||'lunch or dinner'):TYPES[d.cat]}
@@ -574,13 +609,15 @@ Portion / ingredients: ${d.ing||'(a typical home portion)'}
 Reply with JSON only, no prose:
 {"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"vitamins":{"A":pct,"C":pct,"B9":pct,"B12":pct,"Fe":pct,"Ca":pct},"portion":"the portion you assumed, under 12 words","roti":true if roti/chapati/paratha/flatbread is the base,"live":true if it must be made fresh on a tawa and eaten hot (dosa, cheela, uttapam, pav bhaji),"saladMeal":true if it is a salad eaten as a full meal,"soak":"what must be soaked overnight, or empty string","soakHours":number}
 Vitamins and minerals are % of adult daily value (folate=B9, iron=Fe, calcium=Ca).`;
-  const r=await sample.json(prompt,{modelTier:'default'});
-  const n=x=>Math.max(0,+x||0);const v={};for(const[k]of VITS)if(r.vitamins&&r.vitamins[k])v[k]=n(r.vitamins[k]);
-  return{m:{...round({kcal:n(r.kcal),p:n(r.protein),c:n(r.carbs),f:n(r.fat),fib:n(r.fiber),vit:v}),src:'ai',note:r.portion?'Assumed: '+String(r.portion).slice(0,120):''},flags:r};
+  const r=prov==='gemini'?await callGemini(prompt):await sample.json(prompt,{modelTier:'default'});
+  const n=(x,max)=>Math.min(max,Math.max(0,+x||0));const v={};for(const[k]of VITS)if(r.vitamins&&r.vitamins[k])v[k]=n(r.vitamins[k],2000);
+  const m={kcal:n(r.kcal,3000),p:n(r.protein,250),c:n(r.carbs,400),f:n(r.fat,200),fib:n(r.fiber,80),vit:v};
+  if(!m.kcal&&(m.p||m.c||m.f))m.kcal=4*m.p+4*m.c+9*m.f;
+  return{m:{...round(m),src:'ai',by:prov==='gemini'?'Gemini':'Claude',note:r.portion?'Assumed: '+String(r.portion).slice(0,120):''},flags:r};
 }
-async function refine(id,quiet){const d=byId(id);if(!d||!sample)return;ui.refining.add(id);if(ui.view==='dishes')renderDishes();
-  try{const{m,flags}=await askClaude(d);const cur=byId(id);if(cur&&calcKey(cur)===calcKey(d)){cur.m=m;cur.calcKey=calcKey(cur);if(!cur.soak&&flags.soak){cur.soak=String(flags.soak).slice(0,60);cur.soakH=+flags.soakHours||8}save()}}
-  catch(e){if(!quiet)toast(e&&e.code==='rate_limited'?'Claude is busy — try again in a minute':'Could not reach Claude — kept the estimate');throw e}
+async function refine(id,quiet){const d=byId(id);if(!d||!aiProv())return;ui.refining.add(id);if(ui.view==='dishes')renderDishes();
+  try{const{m,flags}=await askAI(d);const cur=byId(id);if(cur&&calcKey(cur)===calcKey(d)){cur.m=m;cur.calcKey=calcKey(cur);if(!cur.soak&&flags.soak){cur.soak=String(flags.soak).slice(0,60);cur.soakH=+flags.soakHours||8}save()}}
+  catch(e){if(!quiet)toast(aiError(e)+' — kept the estimate');throw e}
   finally{ui.refining.delete(id);render()}}
 function deleteDish(id){const i=state.meals.findIndex(x=>x.id===id);if(i<0)return;const dish=state.meals[i];const refs=[];
   state.meals.splice(i,1);
@@ -623,31 +660,39 @@ document.addEventListener('click',async e=>{
   if(t.dataset.star){e.preventDefault();ui.form.rating=+t.dataset.star;document.querySelectorAll('#fStars button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=ui.form.rating));return}
   if(t.id==='calcEst'){const f=readForm();if(!f.name&&!f.ing){toast('Add a name or ingredients first');return}f.m=estimate(f.name,f.ing,f.cat);showFormMacros();return}
   if(t.id==='calcAI'){const f=readForm();if(!f.name){toast('Add a dish name first');return}t.disabled=true;t.textContent='Calculating…';
-    try{const{m,flags}=await askClaude(f);f.m=m;showFormMacros();
+    try{const{m,flags}=await askAI(f);f.m=m;showFormMacros();
       if(f.cat==='main'){if(flags.roti)$('#fRoti').checked=true;if(flags.live)$('#fLive').checked=true;if(flags.saladMeal)$('#fSal').checked=true}
       if(flags.soak&&!$('#fSoak').value){$('#fSoak').value=String(flags.soak).slice(0,60);$('#fSoakH').value=+flags.soakHours||8}}
-    catch(err){toast(err&&err.code==='rate_limited'?'Claude is busy — try again in a minute':'Could not reach Claude — use Quick estimate')}
-    t.disabled=false;t.textContent='Calculate with Claude';return}
+    catch(err){toast(aiError(err))}
+    t.disabled=false;t.textContent='Calculate with '+aiName();return}
   if(t.id==='saveDish'){const f=readForm();if(!f.name){toast('Give the dish a name');return}
     if(f.cat==='main'&&!f.when.length){toast('Tick lunch, dinner or both');return}
     const changed=calcKey(f)!==f.calcKey;const zero=!f.m.kcal;let needAI=false;
-    if((f.m.src!=='manual'&&changed)||zero){f.m=estimate(f.name,f.ing,f.cat);needAI=!!sample}
+    if((f.m.src!=='manual'&&changed)||zero){f.m=estimate(f.name,f.ing,f.cat);needAI=!!aiProv()}
     f.calcKey=calcKey(f);if(!f.id){f.id=uid();state.meals.push(f)}else{const i=state.meals.findIndex(x=>x.id===f.id);state.meals[i]=f}
     if(!canSlot(f,ui.filter))ui.filter=f.cat==='main'?f.when[0]:f.cat;save();closeSheet();render();toast('Dish saved');if(needAI)refine(f.id).catch(()=>{});return}
   if(t.id==='delDish'){closeSheet();deleteDish(ui.form.id);return}
   if(t.id==='refineAll'){t.disabled=true;const ids=state.meals.filter(m=>m.m.src==='est').map(m=>m.id);let done=0;
-    for(const id of ids){try{await refine(id,true);done++}catch(err){toast(err&&err.code==='rate_limited'?`Paused after ${done} — Claude is busy, try again soon`:`Stopped after ${done} — could not reach Claude`);return}}
-    toast(`Calculated ${done} dishes with Claude`);return}
+    const who=aiName();for(const id of ids){try{await refine(id,true);done++}catch(err){toast(`Stopped after ${done}: ${aiError(err)}`);return}}
+    toast(`Calculated ${done} dishes with ${who}`);return}
   if(t.id==='copySoak'){const l=soakList(ui.wk);const txt=l.map(s=>`${DAYS[(s.i+6)%7]} night (${nice(s.night)}): `+s.items.map(x=>`${x.m.soak}${x.m.soakH?` ${x.m.soakH}h`:''} for ${x.m.name}`).join('; ')).join('\n')||'Nothing to soak';
     try{await navigator.clipboard.writeText(txt);toast('Soak list copied')}catch(err){toast('Copy not allowed here')}return}
   if(t.id==='exp'){try{await navigator.clipboard.writeText(JSON.stringify(state));toast('Backup copied')}catch(err){$('#imp').value=JSON.stringify(state);toast('Copy blocked — backup is in the box below')}return}
   if(t.id==='doImp'){try{const s=migrate(JSON.parse($('#imp').value));if(!s)throw 0;state=s;save();render();toast('Restored')}catch(err){toast('That does not look like a backup')}return}
+  if(t.id==='aiShow'){const k=$('#aiKey');const show=k.type==='password';k.type=show?'text':'password';t.textContent=show?'Hide key':'Show key';return}
+  if(t.id==='aiClear'){aiCfg.key='';saveAi();renderTargets();toast('Key removed from this browser');return}
+  if(t.id==='aiTest'){if(!aiCfg.key){toast('Paste a key first');return}const st=$('#aiStatus');t.disabled=true;st.textContent='Testing…';
+    try{const r=await callGemini('Reply with this JSON only: {"ok":true}');st.textContent=r&&r.ok?`Key works with ${aiCfg.model}. ${aiStatus()}`:'Gemini answered, but not as expected — try another model.'}
+    catch(err){st.textContent=aiError(err)}
+    t.disabled=false;return}
   if(t.id==='reset'){if(t.dataset.sure){state=seedState();save();render();toast('Reset to starter dishes')}else{t.dataset.sure=1;t.textContent='Tap again — deletes your dishes and plans'}return}
 });
 $('#sheetBg').addEventListener('click',closeSheet);
-document.addEventListener('change',e=>{if(e.target.id==='fCat')document.querySelectorAll('.mainonly').forEach(x=>x.classList.toggle('hide',e.target.value!=='main'))});
+document.addEventListener('change',e=>{if(e.target.id==='aiProv'){aiCfg.provider=e.target.value;saveAi();$('#aiStatus').textContent=aiStatus()}
+  if(e.target.id==='fCat')document.querySelectorAll('.mainonly').forEach(x=>x.classList.toggle('hide',e.target.value!=='main'))});
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){ui.q=e.target.value;const pos=e.target.selectionStart;renderDishes();const q=$('#q');q.focus();q.setSelectionRange(pos,pos)}
+  if(e.target.id==='aiKey'||e.target.id==='aiModel'){aiCfg[e.target.id==='aiKey'?'key':'model']=e.target.value.trim();saveAi();$('#aiStatus').textContent=aiStatus()}
   if(e.target.dataset.t){const v=+e.target.value;if(v>0){state.targets[e.target.dataset.t]=v;save()}}
   if(e.target.dataset.m&&ui.form){ui.form.m[e.target.dataset.m]=+e.target.value||0;ui.form.m.src='manual';$('#fSrc').textContent='edited'}
 });
@@ -658,7 +703,7 @@ route();
 if(ui.view==='week'){const i=(dayNum(today())-dayNum(ui.wk));setTimeout(()=>{if(i>0)document.getElementById('day-'+i)?.scrollIntoView({block:'start'})},50)}
 
 /* ---------- capabilities: Claude + private storage ---------- */
-(async()=>{try{sample=await claude.use('sample');if(sample&&ui.view==='dishes')renderDishes()}catch(e){sample=null}})();
+(async()=>{try{sample=await claude.use('sample');if(sample&&(ui.view==='dishes'||ui.view==='targets'))render()}catch(e){sample=null}})();
 (async()=>{
   try{
     const d=await claude.use('db');const u=await claude.use('user');if(!d||!u)return;
